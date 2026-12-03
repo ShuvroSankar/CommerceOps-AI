@@ -1,0 +1,40 @@
+
+services:
+  api:
+    build:
+      context: ./backend
+    container_name: commerceops-api
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://commerceops:commerceops_dev_password@db:5432/commerceops
+    volumes:
+      - ./backend:/app
+      - ./data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: commerceops-db
+    environment:
+      POSTGRES_USER: commerceops
+      POSTGRES_PASSWORD: commerceops_dev_password
+      POSTGRES_DB: commerceops
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U commerceops -d commerceops"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+

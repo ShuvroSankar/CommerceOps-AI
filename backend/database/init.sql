@@ -1,0 +1,51 @@
+
+-- Enable vector operations
+CREATE EXTENSION IF NOT EXISTS vector;
+
+-- Uploaded documents
+CREATE TABLE IF NOT EXISTS documents (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    filename VARCHAR(255) NOT NULL,
+    content_type VARCHAR(100),
+
+    sha256 CHAR(64) UNIQUE,
+
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Extracted document chunks
+CREATE TABLE IF NOT EXISTS document_chunks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    document_id UUID NOT NULL
+        REFERENCES documents(id)
+        ON DELETE CASCADE,
+
+    chunk_index INTEGER NOT NULL,
+
+    content TEXT NOT NULL,
+
+    embedding VECTOR(384),
+
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE(document_id, chunk_index)
+);
+
+-- Document lookup
+CREATE INDEX IF NOT EXISTS idx_documents_sha256
+    ON documents(sha256);
+
+-- Chunk lookup by document
+CREATE INDEX IF NOT EXISTS idx_chunks_document_id
+    ON document_chunks(document_id);
+
+-- Metadata filtering
+CREATE INDEX IF NOT EXISTS idx_chunks_metadata
+    ON document_chunks USING GIN(metadata);
+
