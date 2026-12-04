@@ -2,9 +2,12 @@
 import os
 
 import psycopg
+from pydantic import BaseModel, Field
 from fastapi import FastAPI, HTTPException, Query
 
 from app.embeddings.model import embed_query
+from app.rag.pipeline import generate_answer
+from app.llm.ollama import LLMProviderError
 from app.retrieval.search import search_chunks
 
 app = FastAPI(
@@ -14,6 +17,11 @@ app = FastAPI(
 )
 
 DATABASE_URL = os.getenv("DATABASE_URL")
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(..., min_length=1, max_length=1000)
+    k: int = Field(default=5, ge=1, le=20)
 
 
 @app.get("/")
@@ -45,7 +53,6 @@ def database_health():
                     FROM pg_extension
                     WHERE extname = 'vector';
                 """)
-
                 result = cursor.fetchone()
 
                 if result is None:
@@ -63,7 +70,6 @@ def database_health():
 
     except HTTPException:
         raise
-
     except Exception as error:
         raise HTTPException(
             status_code=503,
@@ -88,4 +94,37 @@ def search(
             detail=f"Search failed: {str(error)}",
         )
 
-    return {"query": q, "k": k, "results": results}
+    return {
+        "query": q,
+        "k": k,
+        "results": results,
+    }
+
+
+@app.post("/chat")
+def chat(request: ChatRequest):
+    try:
+        with psycopg.connect(DATABASE_URL) as connection:
+            result = generate_answer(
+                connection=connection,
+                question=request.question,
+                k=request.k,
+            )
+
+        return {
+            "question": request.question,
+            **result,
+        }
+
+    except LLMProviderError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Language model unavailable: {str(error)}",
+        )
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Chat request failed: {str(error)}",
+        )
+
