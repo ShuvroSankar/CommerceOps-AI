@@ -1,5 +1,5 @@
 from pathlib import Path
-import fitz  # PyMuPDF
+import pymupdf
 
 
 SUPPORTED_EXTENSIONS = {".txt", ".pdf"}
@@ -14,7 +14,7 @@ def load_pdf(path: Path) -> str:
     """Extract text from all pages of a PDF."""
     pages = []
 
-    with fitz.open(path) as pdf:
+    with pymupdf.open(path) as pdf:
         for page_number, page in enumerate(pdf, start=1):
             text = page.get_text("text").strip()
 

@@ -49,3 +49,8 @@ CREATE INDEX IF NOT EXISTS idx_chunks_document_id
 CREATE INDEX IF NOT EXISTS idx_chunks_metadata
     ON document_chunks USING GIN(metadata);
 
+
+-- Approximate nearest-neighbour search (cosine distance)
+CREATE INDEX IF NOT EXISTS idx_chunks_embedding_hnsw
+    ON document_chunks
+    USING hnsw (embedding vector_cosine_ops);

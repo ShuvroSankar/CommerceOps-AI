@@ -11,6 +11,7 @@ services:
     volumes:
       - ./backend:/app
       - ./data:/data
+      - hf_cache:/root/.cache/huggingface
     depends_on:
       db:
         condition: service_healthy
@@ -37,4 +38,4 @@ services:
 
 volumes:
   postgres_data:
-
+  hf_cache:

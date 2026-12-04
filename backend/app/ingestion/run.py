@@ -1,10 +1,11 @@
+import hashlib
 import json
 import os
 from pathlib import Path
 
 from app.ingestion.loaders import discover_documents, load_document
 from app.ingestion.cleaner import clean_text
-from app.ingestion.chunker import chunk_text
+from app.ingestion.sections import chunk_document
 
 
 RAW_DIR = Path(os.getenv("DATA_RAW_DIR", "/data/raw"))
@@ -24,19 +25,23 @@ def run_ingestion() -> list[dict]:
         raw_text = load_document(document_path)
         cleaned_text = clean_text(raw_text)
 
-        chunks = chunk_text(
+        chunks = chunk_document(
             cleaned_text,
             max_chars=900,
             overlap_chars=120,
         )
 
-        for index, content in enumerate(chunks):
+        sha256 = hashlib.sha256(document_path.read_bytes()).hexdigest()
+
+        for index, chunk in enumerate(chunks):
             all_chunks.append(
                 {
                     "source": str(document_path.relative_to(RAW_DIR)),
+                    "document_sha256": sha256,
                     "chunk_index": index,
-                    "content": content,
-                    "character_count": len(content),
+                    "section": chunk["section"],
+                    "content": chunk["content"],
+                    "character_count": len(chunk["content"]),
                 }
             )
 

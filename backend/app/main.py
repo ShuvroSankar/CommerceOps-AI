@@ -2,7 +2,10 @@
 import os
 
 import psycopg
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
+
+from app.embeddings.model import embed_query
+from app.retrieval.search import search_chunks
 
 app = FastAPI(
     title="CommerceOps AI",
@@ -67,3 +70,22 @@ def database_health():
             detail=f"Database connection failed: {str(error)}",
         )
 
+
+@app.get("/search")
+def search(
+    q: str = Query(..., min_length=1, max_length=500),
+    k: int = Query(5, ge=1, le=20),
+):
+    try:
+        query_vector = embed_query(q)
+
+        with psycopg.connect(DATABASE_URL) as connection:
+            results = search_chunks(connection, query_vector, k)
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Search failed: {str(error)}",
+        )
+
+    return {"query": q, "k": k, "results": results}
