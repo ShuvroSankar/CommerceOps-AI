@@ -30,6 +30,7 @@ data/evaluation/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 !data/evaluation/.gitkeep
+!data/evaluation/retrieval_eval.json
 
 # Docker
 *.log

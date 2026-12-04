@@ -2,20 +2,22 @@
 
 An AI-powered e-commerce operations platform combining business analytics, document intelligence, and retrieval-augmented generation (RAG).
 
-The current implementation focuses on document ingestion, semantic retrieval, and grounded answers to e-commerce customer questions.
+The current implementation focuses on document ingestion, semantic and keyword retrieval, retrieval evaluation, and grounded answers to e-commerce customer questions.
 
 ## Technology Stack
 
 - **Backend:** Python, FastAPI
 - **Database:** PostgreSQL, pgvector
 - **Embeddings:** Sentence Transformers (`all-MiniLM-L6-v2`)
+- **Full-text Search:** PostgreSQL Full-Text Search
 - **LLM:** Ollama (`qwen2.5:3b`)
 - **Infrastructure:** Docker, Docker Compose
 - **Frontend:** Next.js (planned)
 
-## Current Development Status
+## Development Status
 
 ### Milestone 1 — Infrastructure Foundation
+
 - [x] Project structure
 - [x] Docker configuration
 - [x] PostgreSQL with pgvector
@@ -23,6 +25,7 @@ The current implementation focuses on document ingestion, semantic retrieval, an
 - [x] FastAPI health endpoints
 
 ### Milestone 2 — Document Ingestion and Semantic Retrieval
+
 - [x] Document ingestion and text processing
 - [x] Section-aware document chunking
 - [x] Embedding generation with Sentence Transformers
@@ -31,6 +34,7 @@ The current implementation focuses on document ingestion, semantic retrieval, an
 - [x] Tests for ingestion, chunking, and embedding utilities
 
 ### Milestone 3 — Retrieval-Augmented Answer Generation
+
 - [x] RAG pipeline connecting retrieval and generation
 - [x] Ollama LLM provider integration
 - [x] Grounded prompts using retrieved document context
@@ -38,6 +42,39 @@ The current implementation focuses on document ingestion, semantic retrieval, an
 - [x] Insufficient-evidence fallback
 - [x] Configurable minimum retrieval relevance threshold
 - [x] Unit tests for RAG pipeline behavior
+
+### Milestone 4 — Retrieval Evaluation and Hybrid Search
+
+- [x] PostgreSQL full-text search using generated `tsvector` columns
+- [x] GIN index for keyword retrieval
+- [x] Independent keyword retrieval implementation
+- [x] Reciprocal Rank Fusion (RRF) hybrid retrieval
+- [x] Retrieval metrics: Precision@K, Recall@K, and MRR
+- [x] Evaluation dataset containing 14 test questions
+- [x] Semantic baseline evaluation
+- [x] Semantic versus hybrid retrieval comparison
+- [x] Unit tests for keyword and hybrid retrieval
+
+**Evaluation configuration**
+
+- Evaluation questions: 14
+- Questions with relevant chunk labels: 12
+- Final retrieval depth: K = 5
+- Candidate depth for comparison: 10 per retrieval method
+
+**Semantic versus hybrid results**
+
+| Metric | Semantic | Hybrid |
+|---|---:|---:|
+| Precision@5 | 0.3167 | 0.3167 |
+| Recall@5 | 1.0000 | 1.0000 |
+| MRR | 0.9375 | 0.9375 |
+
+The current evaluation shows no measurable improvement from hybrid retrieval over semantic retrieval on this dataset. Semantic retrieval therefore remains the production retrieval method used by the RAG pipeline. Hybrid retrieval is retained as an independently implemented and evaluated alternative.
+
+**Known limitation**
+
+Both retrieval approaches return irrelevant document chunks for the two unsupported evaluation questions. Retrieval relevance and answerability are separate concerns; improving unsupported-question detection and abstention requires additional evaluation and threshold work.
 
 ## API Endpoints
 
@@ -49,6 +86,8 @@ The current implementation focuses on document ingestion, semantic retrieval, an
 | GET | `/search?q=...&k=5` | Semantic document search |
 | POST | `/chat` | Generate an answer using retrieved document context |
 
+### Chat Request
+
 The `/chat` endpoint accepts a JSON request:
 
 ```json
@@ -57,3 +96,71 @@ The `/chat` endpoint accepts a JSON request:
   "k": 5
 }
 ```
+
+### Example cURL Request
+
+```bash
+curl -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
+  -d '{
+    "question": "How long does delivery take outside Dhaka?",
+    "k": 5
+  }'
+```
+
+## Retrieval Evaluation
+
+Run the test suite:
+
+```bash
+docker compose exec api pytest -q
+```
+
+Run the semantic retrieval evaluation:
+
+```bash
+docker compose exec api python -m app.evaluation.run_evaluation
+```
+
+Compare semantic and hybrid retrieval:
+
+```bash
+docker compose exec api python -m app.evaluation.compare_retrieval
+```
+
+The evaluation dataset is stored at:
+
+```text
+data/evaluation/retrieval_eval.json
+```
+
+Generated evaluation reports are written inside the API container under `/data/evaluation/` and are excluded from version control.
+
+## Database Migration
+
+The full-text search implementation requires the migration:
+
+```text
+backend/database/migrations/001_add_full_text_search.sql
+```
+
+For an existing database, apply it with:
+
+```bash
+docker compose exec -T db psql \
+  -U commerceops \
+  -d commerceops \
+  < backend/database/migrations/001_add_full_text_search.sql
+```
+
+New database initialization also includes the full-text search column and GIN index in `backend/database/init.sql`.
+
+## Planned Work
+
+- Improve unsupported-question detection and answer abstention
+- Expand retrieval evaluation coverage
+- Evaluate retrieval parameters and ranking strategies on a larger dataset
+- Document ingestion API
+- Next.js frontend and operations dashboard
+- Business analytics and reporting
+- Additional operational intelligence features

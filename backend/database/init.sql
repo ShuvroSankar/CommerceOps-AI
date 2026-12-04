@@ -28,6 +28,9 @@ CREATE TABLE IF NOT EXISTS document_chunks (
 
     content TEXT NOT NULL,
 
+    search_vector TSVECTOR GENERATED ALWAYS AS (
+	 to_tsvector('english', COALESCE(content, ''))
+    ) STORED,
     embedding VECTOR(384),
 
     metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -49,6 +52,9 @@ CREATE INDEX IF NOT EXISTS idx_chunks_document_id
 CREATE INDEX IF NOT EXISTS idx_chunks_metadata
     ON document_chunks USING GIN(metadata);
 
+-- Full-text keyword search
+CREATE INDEX IF NOT EXISTS idx_chunks_search_vector
+    ON document_chunks USING GIN(search_vector);
 
 -- Approximate nearest-neighbour search (cosine distance)
 CREATE INDEX IF NOT EXISTS idx_chunks_embedding_hnsw
