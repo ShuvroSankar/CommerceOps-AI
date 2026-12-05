@@ -1,4 +1,6 @@
 
+import json
+
 import pytest
 
 from app.rag.evidence import (
@@ -8,22 +10,26 @@ from app.rag.evidence import (
 
 
 class FakeProvider:
-    def __init__(self, response):
-        self.response = response
-        self.called = False
-        self.system_prompt = None
-        self.user_prompt = None
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
     def generate(
         self,
         system_prompt,
         user_prompt,
         response_format=None,
     ):
-        self.called = True
-        self.system_prompt = system_prompt
-        self.user_prompt = user_prompt
-        self.response_format = response_format
-        return self.response
+        self.calls.append({
+            "system_prompt": system_prompt,
+            "user_prompt": user_prompt,
+            "response_format": response_format,
+        })
+
+        if not self.responses:
+            raise AssertionError("Unexpected additional model call.")
+
+        return self.responses.pop(0)
 
 
 SAMPLE_RESULTS = [
@@ -37,138 +43,583 @@ SAMPLE_RESULTS = [
 ]
 
 
-def test_sufficient_evidence():
-    provider = FakeProvider(
-        '{"verdict": "sufficient", "reason": "Delivery time is stated."}'
+def extraction(requirements):
+    return json.dumps({"requirements": requirements})
+
+
+def verification(assessments):
+    return json.dumps({"assessments": assessments})
+
+
+def extracted_requirement(requirement_id, name):
+    return {
+        "id": requirement_id,
+        "requirement": name,
+    }
+
+
+def assessment(requirement_id, status, quote=None):
+    return {
+        "id": requirement_id,
+        "status": status,
+        "evidence_quote": quote,
+    }
+
+
+def make_provider(requirements, assessments):
+    return FakeProvider([
+        extraction(requirements),
+        verification(assessments),
+    ])
+
+
+def test_all_supported_requirements_produce_sufficient_verdict():
+    provider = make_provider(
+        [
+            extracted_requirement("R1", "Delivery duration outside Dhaka"),
+        ],
+        [
+            assessment(
+                "R1",
+                "supported",
+                "Delivery outside Dhaka takes 3-5 business days.",
+            ),
+        ],
     )
 
     result = assess_evidence(
         "How long does delivery take outside Dhaka?",
         SAMPLE_RESULTS,
-        provider,
+        provider=provider,
     )
 
     assert result["verdict"] == "sufficient"
-    assert provider.called is True
-    assert provider.response_format == "json"
+    assert len(result["requirements"]) == 1
+    assert result["requirements"][0]["status"] == "supported"
+    assert len(provider.calls) == 2
+    assert all(call["response_format"] == "json" for call in provider.calls)
 
-def test_partial_evidence():
-    provider = FakeProvider(
-        '{"verdict": "partial", "reason": "Weather delay duration is absent."}'
+
+def test_mixed_supported_and_unsupported_requirements_produce_partial():
+    provider = make_provider(
+        [
+            extracted_requirement("R1", "Delivery duration"),
+            extracted_requirement("R2", "Exact arrival date"),
+        ],
+        [
+            assessment(
+                "R1",
+                "supported",
+                "Delivery outside Dhaka takes 3-5 business days.",
+            ),
+            assessment("R2", "unsupported"),
+        ],
+    )
+
+    result = assess_evidence(
+        "How long does delivery take, and what exact date will it arrive?",
+        SAMPLE_RESULTS,
+        provider=provider,
+    )
+
+    assert result["verdict"] == "partial"
+    assert len(result["requirements"]) == 2
+
+
+def test_all_unsupported_requirements_produce_insufficient():
+    provider = make_provider(
+        [
+            extracted_requirement("R1", "Weather-related delivery duration"),
+            extracted_requirement("R2", "Exact arrival date"),
+        ],
+        [
+            assessment("R1", "unsupported"),
+            assessment("R2", "unsupported"),
+        ],
     )
 
     result = assess_evidence(
         "How long will delivery take during severe weather?",
         SAMPLE_RESULTS,
-        provider,
+        provider=provider,
+    )
+
+    assert result["verdict"] == "insufficient"
+
+
+def test_partial_requirement_produces_partial_verdict():
+    provider = make_provider(
+        [
+            extracted_requirement(
+                "R1",
+                "Delivery duration during severe weather",
+            ),
+        ],
+        [
+            assessment(
+                "R1",
+                "partial",
+                "Delivery outside Dhaka takes 3-5 business days.",
+            ),
+        ],
+    )
+
+    result = assess_evidence(
+        "How long will delivery take during severe weather?",
+        SAMPLE_RESULTS,
+        provider=provider,
     )
 
     assert result["verdict"] == "partial"
 
 
-def test_insufficient_evidence():
-    provider = FakeProvider(
-        '{"verdict": "insufficient", "reason": "No weather information."}'
+def test_extraction_does_not_receive_reference_context():
+    provider = make_provider(
+        [
+            extracted_requirement("R1", "Delivery duration"),
+        ],
+        [
+            assessment(
+                "R1",
+                "supported",
+                "Delivery outside Dhaka takes 3-5 business days.",
+            ),
+        ],
     )
 
-    result = assess_evidence(
-        "What is the weather in Dhaka today?",
+    assess_evidence(
+        "How long does delivery take?",
         SAMPLE_RESULTS,
-        provider,
+        provider=provider,
     )
 
-    assert result["verdict"] == "insufficient"
+    extraction_call = provider.calls[0]
+
+    assert "Delivery outside Dhaka takes" not in extraction_call["user_prompt"]
+    assert "reference_context" not in extraction_call["user_prompt"]
 
 
-def test_empty_results_skip_provider():
-    provider = FakeProvider("{}")
+def test_verification_receives_extracted_requirements_and_context():
+    provider = make_provider(
+        [
+            extracted_requirement("R1", "Delivery duration"),
+        ],
+        [
+            assessment(
+                "R1",
+                "supported",
+                "Delivery outside Dhaka takes 3-5 business days.",
+            ),
+        ],
+    )
+
+    assess_evidence(
+        "How long does delivery take?",
+        SAMPLE_RESULTS,
+        provider=provider,
+    )
+
+    verification_call = provider.calls[1]
+
+    assert "Delivery duration" in verification_call["user_prompt"]
+    assert "Delivery outside Dhaka takes 3-5 business days." in (
+        verification_call["user_prompt"]
+    )
+
+
+def test_empty_results_skip_both_model_calls():
+    provider = FakeProvider([])
 
     result = assess_evidence(
-        "Who is the CEO?",
+        "How long does delivery take?",
         [],
-        provider,
+        provider=provider,
     )
 
     assert result["verdict"] == "insufficient"
-    assert provider.called is False
+    assert result["requirements"] == []
+    assert provider.calls == []
 
 
-def test_invalid_json_raises_error():
-    provider = FakeProvider("not json")
+def test_blank_question_is_rejected():
+    provider = FakeProvider([])
 
-    with pytest.raises(EvidenceAssessmentError):
-        assess_evidence(
-            "What is the delivery time?",
-            SAMPLE_RESULTS,
-            provider,
-        )
-def test_non_string_verdict_raises_error():
-    provider = FakeProvider(
-        '{"verdict": [], "reason": "Invalid verdict type."}'
-    )
-
-    with pytest.raises(EvidenceAssessmentError):
-        assess_evidence(
-            "What is the delivery time?",
-            SAMPLE_RESULTS,
-            provider,
-        )
-
-def test_invalid_verdict_raises_error():
-    provider = FakeProvider(
-        '{"verdict": "maybe", "reason": "Unclear."}'
-    )
-
-    with pytest.raises(EvidenceAssessmentError):
-        assess_evidence(
-            "What is the delivery time?",
-            SAMPLE_RESULTS,
-            provider,
-        )
-
-
-def test_empty_question_is_rejected():
     with pytest.raises(ValueError):
+        assess_evidence("   ", SAMPLE_RESULTS, provider=provider)
+
+    assert provider.calls == []
+
+
+def test_invalid_extraction_json_is_rejected():
+    provider = FakeProvider(["not valid JSON"])
+
+    with pytest.raises(EvidenceAssessmentError):
         assess_evidence(
-            " ",
+            "How long does delivery take?",
             SAMPLE_RESULTS,
-            FakeProvider("{}"),
+            provider=provider,
         )
 
 
-def test_extra_json_field_is_rejected():
-    provider = FakeProvider(
-        '{"verdict":"sufficient","reason":"Supported.",'
-        '"extra":"unexpected"}'
+def test_invalid_verification_json_is_rejected():
+    provider = FakeProvider([
+        extraction([extracted_requirement("R1", "Delivery duration")]),
+        "not valid JSON",
+    ])
+
+    with pytest.raises(EvidenceAssessmentError):
+        assess_evidence(
+            "How long does delivery take?",
+            SAMPLE_RESULTS,
+            provider=provider,
+        )
+
+
+def test_non_object_extraction_response_is_rejected():
+    provider = FakeProvider([
+        json.dumps(["Delivery duration"]),
+    ])
+
+    with pytest.raises(EvidenceAssessmentError):
+        assess_evidence(
+            "How long does delivery take?",
+            SAMPLE_RESULTS,
+            provider=provider,
+        )
+
+
+def test_extra_extraction_field_is_rejected():
+    provider = FakeProvider([
+        json.dumps({
+            "requirements": [
+                extracted_requirement("R1", "Delivery duration"),
+            ],
+            "verdict": "sufficient",
+        }),
+    ])
+
+    with pytest.raises(EvidenceAssessmentError):
+        assess_evidence(
+            "How long does delivery take?",
+            SAMPLE_RESULTS,
+            provider=provider,
+        )
+
+
+def test_duplicate_extracted_requirement_ids_are_rejected():
+    provider = FakeProvider([
+        extraction([
+            extracted_requirement("R1", "Delivery duration"),
+            extracted_requirement("R1", "Exact arrival date"),
+        ]),
+    ])
+
+    with pytest.raises(EvidenceAssessmentError):
+        assess_evidence(
+            "How long does delivery take?",
+            SAMPLE_RESULTS,
+            provider=provider,
+        )
+
+
+def test_missing_assessment_is_rejected():
+    provider = make_provider(
+        [
+            extracted_requirement("R1", "Delivery duration"),
+            extracted_requirement("R2", "Exact arrival date"),
+        ],
+        [
+            assessment(
+                "R1",
+                "supported",
+                "Delivery outside Dhaka takes 3-5 business days.",
+            ),
+        ],
     )
 
     with pytest.raises(EvidenceAssessmentError):
         assess_evidence(
-            "What is the delivery time?",
+            "How long does delivery take?",
             SAMPLE_RESULTS,
-            provider,
+            provider=provider,
         )
 
 
-def test_missing_json_field_is_rejected():
-    provider = FakeProvider('{"verdict":"sufficient"}')
-
-    with pytest.raises(EvidenceAssessmentError):
-        assess_evidence(
-            "What is the delivery time?",
-            SAMPLE_RESULTS,
-            provider,
-        )
-
-
-def test_empty_reason_is_rejected():
-    provider = FakeProvider(
-        '{"verdict":"sufficient","reason":"  "}'
+def test_unexpected_assessment_id_is_rejected():
+    provider = make_provider(
+        [
+            extracted_requirement("R1", "Delivery duration"),
+        ],
+        [
+            assessment(
+                "R2",
+                "supported",
+                "Delivery outside Dhaka takes 3-5 business days.",
+            ),
+        ],
     )
 
     with pytest.raises(EvidenceAssessmentError):
         assess_evidence(
-            "What is the delivery time?",
+            "How long does delivery take?",
             SAMPLE_RESULTS,
-            provider,
+            provider=provider,
         )
+
+
+def test_duplicate_assessment_ids_are_rejected():
+    provider = make_provider(
+        [
+            extracted_requirement("R1", "Delivery duration"),
+        ],
+        [
+            assessment(
+                "R1",
+                "supported",
+                "Delivery outside Dhaka takes 3-5 business days.",
+            ),
+            assessment("R1", "unsupported"),
+        ],
+    )
+
+    with pytest.raises(EvidenceAssessmentError):
+        assess_evidence(
+            "How long does delivery take?",
+            SAMPLE_RESULTS,
+            provider=provider,
+        )
+
+
+def test_fabricated_evidence_quote_is_rejected():
+    provider = make_provider(
+        [
+            extracted_requirement("R1", "Delivery duration"),
+        ],
+        [
+            assessment(
+                "R1",
+                "supported",
+                "Delivery takes exactly 2 days.",
+            ),
+        ],
+    )
+
+    with pytest.raises(EvidenceAssessmentError):
+        assess_evidence(
+            "How long does delivery take?",
+            SAMPLE_RESULTS,
+            provider=provider,
+        )
+
+
+def test_supported_requirement_without_quote_is_rejected():
+    provider = make_provider(
+        [
+            extracted_requirement("R1", "Delivery duration"),
+        ],
+        [
+            assessment("R1", "supported"),
+        ],
+    )
+
+    with pytest.raises(EvidenceAssessmentError):
+        assess_evidence(
+            "How long does delivery take?",
+            SAMPLE_RESULTS,
+            provider=provider,
+        )
+
+
+def test_unsupported_requirement_with_quote_is_rejected():
+    provider = make_provider(
+        [
+            extracted_requirement("R1", "Exact arrival date"),
+        ],
+        [
+            assessment(
+                "R1",
+                "unsupported",
+                "Delivery outside Dhaka takes 3-5 business days.",
+            ),
+        ],
+    )
+
+    with pytest.raises(EvidenceAssessmentError):
+        assess_evidence(
+            "What exact date will my order arrive?",
+            SAMPLE_RESULTS,
+            provider=provider,
+        )
+
+
+def test_invalid_status_is_rejected():
+    provider = make_provider(
+        [
+            extracted_requirement("R1", "Delivery duration"),
+        ],
+        [
+            assessment(
+                "R1",
+                "unknown",
+                "Delivery outside Dhaka takes 3-5 business days.",
+            ),
+        ],
+    )
+
+    with pytest.raises(EvidenceAssessmentError):
+        assess_evidence(
+            "How long does delivery take?",
+            SAMPLE_RESULTS,
+            provider=provider,
+        )
+
+
+
+def test_contradicted_requirement_with_exact_quote_is_sufficient():
+    results = [
+        {
+            "source": "products/product_catalog.txt",
+            "section": "USB-C Charging Adapter",
+            "chunk_index": 1,
+            "content": (
+                "Name: USB-C Charging Adapter\n"
+                "Stock Status: Limited Stock"
+            ),
+            "score": 0.8,
+        }
+    ]
+
+    provider = make_provider(
+        [
+            extracted_requirement(
+                "R1",
+                "The USB-C Charging Adapter is completely out of stock",
+            ),
+        ],
+        [
+            assessment(
+                "R1",
+                "contradicted",
+                "Stock Status: Limited Stock",
+            ),
+        ],
+    )
+
+    result = assess_evidence(
+        "Is the USB-C Charging Adapter completely out of stock?",
+        results,
+        provider=provider,
+    )
+
+    assert result["verdict"] == "sufficient"
+    assert result["requirements"][0]["status"] == "contradicted"
+    assert result["requirements"][0]["evidence_quote"] == (
+        "Stock Status: Limited Stock"
+    )
+
+
+def test_contradicted_requirement_without_quote_is_rejected():
+    provider = make_provider(
+        [
+            extracted_requirement("R1", "Product is completely out of stock"),
+        ],
+        [
+            assessment("R1", "contradicted"),
+        ],
+    )
+
+    with pytest.raises(EvidenceAssessmentError):
+        assess_evidence(
+            "Is the product completely out of stock?",
+            SAMPLE_RESULTS,
+            provider=provider,
+        )
+
+
+def test_supported_and_contradicted_requirements_produce_sufficient():
+    results = [
+        {
+            "source": "products/product_catalog.txt",
+            "section": "USB-C Charging Adapter",
+            "chunk_index": 1,
+            "content": (
+                "Name: USB-C Charging Adapter\\n"
+                "Stock Status: Limited Stock"
+            ),
+            "score": 0.8,
+        },
+        *SAMPLE_RESULTS,
+    ]
+
+    provider = make_provider(
+        [
+            extracted_requirement("R1", "Delivery duration"),
+            extracted_requirement(
+                "R2",
+                "USB-C Charging Adapter is completely out of stock",
+            ),
+        ],
+        [
+            assessment(
+                "R1",
+                "supported",
+                "Delivery outside Dhaka takes 3-5 business days.",
+            ),
+            assessment(
+                "R2",
+                "contradicted",
+                "Stock Status: Limited Stock",
+            ),
+        ],
+    )
+
+    result = assess_evidence(
+        "How long does delivery take, and is the USB-C Charging Adapter "
+        "completely out of stock?",
+        results,
+        provider=provider,
+    )
+
+    assert result["verdict"] == "sufficient"
+
+
+def test_contradicted_and_unsupported_requirements_produce_partial():
+    results = [
+        {
+            "source": "products/product_catalog.txt",
+            "section": "USB-C Charging Adapter",
+            "chunk_index": 1,
+            "content": (
+                "Name: USB-C Charging Adapter\\n"
+                "Stock Status: Limited Stock"
+            ),
+            "score": 0.8,
+        }
+    ]
+
+    provider = make_provider(
+        [
+            extracted_requirement(
+                "R1",
+                "USB-C Charging Adapter is completely out of stock",
+            ),
+            extracted_requirement("R2", "Exact remaining inventory quantity"),
+        ],
+        [
+            assessment(
+                "R1",
+                "contradicted",
+                "Stock Status: Limited Stock",
+            ),
+            assessment("R2", "unsupported"),
+        ],
+    )
+
+    result = assess_evidence(
+        "Is the USB-C Charging Adapter completely out of stock, "
+        "and how many units remain?",
+        results,
+        provider=provider,
+    )
+
+    assert result["verdict"] == "partial"

@@ -164,6 +164,7 @@ def evaluate(dataset: list[dict], k: int) -> dict:
                 "top_results": results,
                 "predicted_verdict": None,
                 "reason": None,
+                "requirements": [],
                 "error": None,
             }
 
@@ -172,6 +173,9 @@ def evaluate(dataset: list[dict], k: int) -> dict:
 
                 record["predicted_verdict"] = assessment["verdict"]
                 record["reason"] = assessment["reason"]
+                record["requirements"] = assessment.get(
+                        "requirements", []
+                )
 
             except (EvidenceAssessmentError, LLMProviderError) as error:
                 record["error"] = str(error)
@@ -186,7 +190,10 @@ def evaluate(dataset: list[dict], k: int) -> dict:
 
     summary = calculate_classification_metrics(cases)
     summary["k"] = k
-    summary["model"] = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+    summary["model"] = (
+            os.getenv("EVIDENCE_OLLAMA_MODEL")
+            or os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+    )
 
     return {
         "summary": summary,

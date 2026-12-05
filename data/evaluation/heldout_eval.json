@@ -1,0 +1,290 @@
+[
+  {
+    "id": "H001",
+    "question": "How much do the wireless headphones cost, and how long is their warranty?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "multi_fact",
+    "relevant_chunks": [
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 0
+      }
+    ]
+  },
+  {
+    "id": "H002",
+    "question": "What is the power output of the USB-C charging adapter?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "direct_lookup",
+    "relevant_chunks": [
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 2
+      }
+    ]
+  },
+  {
+    "id": "H003",
+    "question": "Within how many hours must a damaged item be reported to support?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "direct_lookup",
+    "relevant_chunks": [
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 2
+      }
+    ]
+  },
+  {
+    "id": "H004",
+    "question": "Which payment method do refunds go back to?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "direct_lookup",
+    "relevant_chunks": [
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 3
+      }
+    ]
+  },
+  {
+    "id": "H005",
+    "question": "Are personalized products eligible for return?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "policy_boundary",
+    "relevant_chunks": [
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 4
+      }
+    ]
+  },
+  {
+    "id": "H006",
+    "question": "What delivery fee applies to an order inside Dhaka?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "direct_lookup",
+    "relevant_chunks": [
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 2
+      }
+    ]
+  },
+  {
+    "id": "H007",
+    "question": "Do the wireless headphones have a built-in microphone?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "direct_lookup",
+    "relevant_chunks": [
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 0
+      }
+    ]
+  },
+  {
+    "id": "H008",
+    "question": "Do you deliver to every part of Bangladesh?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "direct_lookup",
+    "relevant_chunks": [
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 0
+      },
+      {
+        "source": "operations/customer_faq.txt",
+        "chunk_index": 5
+      }
+    ]
+  },
+  {
+    "id": "H009",
+    "question": "How long will delivery take if I order during a public holiday?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "missing_value",
+    "relevant_chunks": [
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 1
+      },
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 4
+      }
+    ]
+  },
+  {
+    "id": "H010",
+    "question": "Are there any handling fees on top of the delivery charge for orders above BDT 3,000?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_value",
+    "relevant_chunks": [
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 2
+      },
+      {
+        "source": "operations/customer_faq.txt",
+        "chunk_index": 1
+      }
+    ]
+  },
+  {
+    "id": "H011",
+    "question": "How many photos of a damaged item do I need to send?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "missing_value",
+    "relevant_chunks": [
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 2
+      }
+    ]
+  },
+  {
+    "id": "H012",
+    "question": "How many hours after dispatch will I receive my tracking reference?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "missing_value",
+    "relevant_chunks": [
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 3
+      }
+    ]
+  },
+  {
+    "id": "H013",
+    "question": "Does the 12-month headphone warranty cover accidental damage?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_policy_detail",
+    "relevant_chunks": [
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 0
+      }
+    ]
+  },
+  {
+    "id": "H014",
+    "question": "How long does delivery outside Dhaka take for orders placed on a weekend?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "missing_value",
+    "relevant_chunks": [
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 1
+      }
+    ]
+  },
+  {
+    "id": "H015",
+    "question": "Can I cancel an order by phone, or only through another channel?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "missing_service_detail",
+    "relevant_chunks": [
+      {
+        "source": "operations/customer_faq.txt",
+        "chunk_index": 2
+      }
+    ]
+  },
+  {
+    "id": "H016",
+    "question": "How many days will it take for a return request to be approved before the refund starts?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "missing_value",
+    "relevant_chunks": [
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 3
+      },
+      {
+        "source": "operations/customer_faq.txt",
+        "chunk_index": 3
+      }
+    ]
+  },
+  {
+    "id": "H017",
+    "question": "Do you offer price matching against other stores?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "out_of_scope",
+    "relevant_chunks": []
+  },
+  {
+    "id": "H018",
+    "question": "Which payment methods are accepted at checkout?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "out_of_scope",
+    "relevant_chunks": []
+  },
+  {
+    "id": "H019",
+    "question": "Does Northstar Commerce have a physical store I can visit?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "out_of_scope",
+    "relevant_chunks": []
+  },
+  {
+    "id": "H020",
+    "question": "Do you have a loyalty rewards program?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "out_of_scope",
+    "relevant_chunks": []
+  },
+  {
+    "id": "H021",
+    "question": "How do I reset my account password?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "out_of_scope",
+    "relevant_chunks": []
+  },
+  {
+    "id": "H022",
+    "question": "Which languages does customer support speak?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "out_of_scope",
+    "relevant_chunks": []
+  },
+  {
+    "id": "H023",
+    "question": "Can I buy gift cards from your store?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "out_of_scope",
+    "relevant_chunks": []
+  },
+  {
+    "id": "H024",
+    "question": "What are the opening hours of your warehouse?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "out_of_scope",
+    "relevant_chunks": []
+  }
+]

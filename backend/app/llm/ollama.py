@@ -17,6 +17,8 @@ class OllamaProvider:
         base_url: str | None = None,
         model: str | None = None,
         timeout: int = 120,
+        temperature: float = 0.1,
+        seed: int | None = None,
     ):
         self.base_url = (
             base_url
@@ -29,6 +31,8 @@ class OllamaProvider:
             "qwen2.5:3b",
         )
         self.timeout = timeout
+        self.temperature = temperature
+        self.seed = seed
 
     def generate(
         self,
@@ -50,7 +54,8 @@ class OllamaProvider:
             ],
             "stream": False,
             "options": {
-                "temperature": 0.1,
+                "temperature": self.temperature,
+                **({"seed": self.seed} if self.seed is not None else {}),
             },
         }
 
