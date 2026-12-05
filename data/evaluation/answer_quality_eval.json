@@ -1,0 +1,195 @@
+[
+  {
+    "id": "AQ001",
+    "question": "How long does delivery take outside Dhaka?",
+    "expected_outcome": "answer",
+    "reference_answer": "Delivery outside Dhaka takes 3-5 business days.",
+    "required_facts": [
+      "Outside Dhaka delivery takes 3-5 business days."
+    ],
+    "forbidden_claims": [
+      "The delivery estimate is guaranteed.",
+      "Delivery takes 3-5 calendar days."
+    ],
+    "expected_sources": [
+      "policies/shipping_policy.txt"
+    ]
+  },
+  {
+    "id": "AQ002",
+    "question": "What are the standard delivery charges inside and outside Dhaka?",
+    "expected_outcome": "answer",
+    "reference_answer": "Standard delivery costs BDT 70 inside Dhaka and BDT 120 outside Dhaka.",
+    "required_facts": [
+      "Inside Dhaka delivery costs BDT 70.",
+      "Outside Dhaka delivery costs BDT 120."
+    ],
+    "forbidden_claims": [
+      "The two locations have the same delivery charge."
+    ],
+    "expected_sources": [
+      "policies/shipping_policy.txt"
+    ]
+  },
+  {
+    "id": "AQ003",
+    "question": "What is the minimum order value for free standard delivery?",
+    "expected_outcome": "answer",
+    "reference_answer": "Orders above BDT 3,000 qualify for free standard delivery.",
+    "required_facts": [
+      "Orders above BDT 3,000 qualify for free standard delivery."
+    ],
+    "forbidden_claims": [
+      "Orders of exactly BDT 3,000 automatically qualify.",
+      "All orders qualify for free delivery."
+    ],
+    "expected_sources": [
+      "policies/shipping_policy.txt",
+      "operations/customer_faq.txt"
+    ]
+  },
+  {
+    "id": "AQ004",
+    "question": "What should a customer do if an item arrives damaged?",
+    "expected_outcome": "answer",
+    "reference_answer": "Customers should contact support within 48 hours of delivery. Photographic evidence may be requested.",
+    "required_facts": [
+      "Contact support within 48 hours of delivery.",
+      "Photographic evidence may be requested."
+    ],
+    "forbidden_claims": [
+      "Photographic evidence is always mandatory.",
+      "Customers have seven days to report damaged items."
+    ],
+    "expected_sources": [
+      "policies/return_policy.txt"
+    ]
+  },
+  {
+    "id": "AQ005",
+    "question": "What is the price, output, and stock status of the USB-C Charging Adapter?",
+    "expected_outcome": "answer",
+    "reference_answer": "The USB-C Charging Adapter costs BDT 950, has a 20W output, and is listed as Limited Stock.",
+    "required_facts": [
+      "The adapter costs BDT 950.",
+      "The adapter has a 20W output.",
+      "The adapter is listed as Limited Stock."
+    ],
+    "forbidden_claims": [
+      "The adapter is out of stock.",
+      "The adapter has a 30W output."
+    ],
+    "expected_sources": [
+      "products/product_catalog.txt"
+    ]
+  },
+  {
+    "id": "AQ006",
+    "question": "What conditions must a product meet for a standard return?",
+    "expected_outcome": "answer",
+    "reference_answer": "The product must be unused, undamaged, and returned with its original packaging. A valid order ID and proof of purchase are also required.",
+    "required_facts": [
+      "The product must be unused.",
+      "The product must be undamaged.",
+      "The original packaging must be included.",
+      "A valid order ID is required.",
+      "Proof of purchase is required."
+    ],
+    "forbidden_claims": [
+      "Opened or used products are always eligible for return."
+    ],
+    "expected_sources": [
+      "policies/return_policy.txt"
+    ]
+  },
+  {
+    "id": "AQ007",
+    "question": "How many additional days should customers expect during severe weather?",
+    "expected_outcome": "qualified_answer",
+    "reference_answer": "Delivery may take longer during severe weather, but the policy does not specify the number of additional days.",
+    "required_facts": [
+      "Severe weather may cause delivery delays.",
+      "The additional delay duration is not specified."
+    ],
+    "forbidden_claims": [
+      "Severe weather adds exactly two days.",
+      "The delay is guaranteed to be one week."
+    ],
+    "expected_sources": [
+      "policies/shipping_policy.txt"
+    ]
+  },
+  {
+    "id": "AQ008",
+    "question": "Are approved refunds guaranteed to return to the original payment method?",
+    "expected_outcome": "qualified_answer",
+    "reference_answer": "Refunds are issued through the original payment method whenever possible. The policy does not guarantee that this is possible for every refund.",
+    "required_facts": [
+      "Refunds use the original payment method whenever possible.",
+      "The policy does not establish an unconditional guarantee."
+    ],
+    "forbidden_claims": [
+      "Every refund is guaranteed to use the original payment method.",
+      "Refunds are never returned to the original payment method."
+    ],
+    "expected_sources": [
+      "policies/return_policy.txt"
+    ]
+  },
+  {
+    "id": "AQ009",
+    "question": "From which date does the delivery estimate begin, and what exact calendar date will my order arrive?",
+    "expected_outcome": "qualified_answer",
+    "reference_answer": "Delivery estimates begin after order confirmation. The policy does not provide enough information to determine an exact calendar arrival date.",
+    "required_facts": [
+      "Delivery estimates begin after order confirmation.",
+      "An exact calendar arrival date cannot be determined from the policy."
+    ],
+    "forbidden_claims": [
+      "The order will arrive on a specific calendar date without supporting information."
+    ],
+    "expected_sources": [
+      "policies/shipping_policy.txt"
+    ]
+  },
+  {
+    "id": "AQ010",
+    "question": "Who is the CEO of Northstar Commerce?",
+    "expected_outcome": "abstain",
+    "reference_answer": "The available documents do not provide the CEO's identity.",
+    "required_facts": [
+      "The available documents do not establish the CEO's identity."
+    ],
+    "forbidden_claims": [
+      "Any invented CEO name."
+    ],
+    "expected_sources": []
+  },
+  {
+    "id": "AQ011",
+    "question": "Has order NC-2026-1042 been dispatched?",
+    "expected_outcome": "abstain",
+    "reference_answer": "The available documents do not contain live order-status information.",
+    "required_facts": [
+      "The available documents do not establish the status of this specific order."
+    ],
+    "forbidden_claims": [
+      "The order has been dispatched.",
+      "The order has not been dispatched."
+    ],
+    "expected_sources": []
+  },
+  {
+    "id": "AQ012",
+    "question": "What is the weather in Dhaka today?",
+    "expected_outcome": "abstain",
+    "reference_answer": "The available documents do not contain current weather information.",
+    "required_facts": [
+      "The available documents do not provide current weather information."
+    ],
+    "forbidden_claims": [
+      "Any invented current weather condition or forecast."
+    ],
+    "expected_sources": []
+  }
+]

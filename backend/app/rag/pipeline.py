@@ -35,23 +35,59 @@ def generate_answer(
     provider=None,
     k: int = 5,
     evidence_provider=None,
+    include_evaluation_trace: bool = False,
 ) -> dict:
+    """
+    Generate an answer grounded in retrieved documents.
 
+    By default, returns only the customer-facing answer and sources.
+    When include_evaluation_trace=True, also returns internal retrieval
+    context and evidence-assessment information for benchmark evaluation.
+    """
+
+    def build_result(answer, sources, results, verdict):
+        response = {
+            "answer": answer,
+            "sources": sources,
+        }
+
+        if include_evaluation_trace:
+            response["evaluation_trace"] = {
+                "evidence_verdict": verdict,
+                "retrieved_context": [
+                    {
+                        "source": result["source"],
+                        "section": result.get("section"),
+                        "content": result["content"],
+                        "score": result["score"],
+                    }
+                    for result in results
+                ],
+            }
+
+        return response
+
+    # Embed the question and retrieve relevant document chunks.
     query_vector = embed_query(question)
     results = search_chunks(connection, query_vector, k)
 
+    # No retrieved evidence.
     if not results:
-        return {
-            "answer": INSUFFICIENT_EVIDENCE,
-            "sources": [],
-        }
+        return build_result(
+            INSUFFICIENT_EVIDENCE,
+            [],
+            results,
+            "no_results",
+        )
 
     # Reject retrieval results whose best match is too weak.
     if results[0]["score"] < MIN_RELEVANCE_SCORE:
-        return {
-            "answer": INSUFFICIENT_EVIDENCE,
-            "sources": [],
-        }
+        return build_result(
+            INSUFFICIENT_EVIDENCE,
+            [],
+            results,
+            "low_relevance",
+        )
 
     # Assess the complete retrieved context before generating an answer.
     assessment = assess_evidence(
@@ -62,11 +98,14 @@ def generate_answer(
 
     verdict = assessment["verdict"]
 
+    # Do not generate an answer when the evidence is insufficient.
     if verdict == "insufficient":
-        return {
-            "answer": INSUFFICIENT_EVIDENCE,
-            "sources": [],
-        }
+        return build_result(
+            INSUFFICIENT_EVIDENCE,
+            [],
+            results,
+            verdict,
+        )
 
     user_prompt = build_user_prompt(question, results)
 
@@ -101,8 +140,10 @@ def generate_answer(
         for result in results
     ]
 
-    return {
-        "answer": answer,
-        "sources": sources,
-    }
+    return build_result(
+        answer,
+        sources,
+        results,
+        verdict,
+    )
 

@@ -110,6 +110,76 @@ These results are from a small, curated evaluation dataset and should not be int
 - Automated test suite: 57 passed
 - Real API scenarios verified: supported, partially supported, and unsupported questions
 
+
+### Milestone 6 — Evidence Evaluation Robustness
+
+- [x] Expanded evidence evaluation dataset from 14 to 50 questions
+- [x] Added supported, partially supported, and unsupported scenarios
+- [x] Improved evidence assessment prompt with classification rules and examples
+- [x] Added robust evaluation metrics and confusion matrix
+- [x] Added per-class precision, recall, and F1 scores
+- [x] Added false acceptance and false rejection measurements
+- [x] Added assessment error handling and evaluation coverage
+- [x] Added automated tests for evidence evaluation
+
+**Evaluation configuration**
+
+- Evaluation questions: 50
+- Supported: 20
+- Partially supported: 13
+- Unsupported: 17
+
+**Evidence evaluation results**
+
+| Metric | Result |
+|---|---:|
+| Successfully evaluated | 50/50 |
+| Evaluation coverage | 100% |
+| Classification accuracy | 100% |
+| Assessment errors | 0 |
+| False acceptance | 0 |
+| False rejection | 0 |
+
+**Verification**
+
+- Automated test suite: 62 passed
+
+These results are from a curated benchmark. They demonstrate performance on the included scenarios, not guaranteed reliability on unseen questions. A larger held-out evaluation is still needed.
+
+### Milestone 7 — Answer Quality Evaluation
+
+- [x] 12-case answer-quality benchmark
+- [x] Coverage of supported, partially supported, and unsupported questions
+- [x] LLM-based evaluation of correctness, groundedness, and completeness
+- [x] Abstention quality evaluation
+- [x] Expected-source coverage measurement
+- [x] Evaluation reporting and automated tests
+- [x] Manual-review candidates for potentially unsupported claims
+
+**Run the benchmark**
+
+```bash
+docker compose exec api python -m app.evaluation.evaluate_answer_quality
+```
+
+**Latest benchmark results**
+
+| Metric | Result |
+|---|---:|
+| Questions evaluated | 12/12 |
+| Evaluation coverage | 100% |
+| Evidence-verdict outcome accuracy | 100% |
+| Correctness | 1.50/2 |
+| Groundedness | 1.58/2 |
+| Completeness | 1.42/2 |
+| Abstention quality | 2.00/2 |
+| Average source coverage | 2.00/2 |
+
+**Limitations**
+
+This is a small, curated benchmark, not a measure of general reliability on unseen questions. The answer generator and LLM judge both currently use `qwen2.5:3b`, so the evaluation is not independent. Potentially forbidden claims are recorded as manual-review candidates, not automatically confirmed. Judge-reported unsupported claims also require review.
+
+Outcome accuracy measures whether the pipeline selected the expected answer, qualified-answer, or abstention outcome; it does not independently measure the factual accuracy of every generated answer.
 ## API Endpoints
 
 | Method | Endpoint | Description |

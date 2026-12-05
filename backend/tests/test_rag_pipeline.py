@@ -138,6 +138,102 @@ def test_partial_evidence_generates_qualified_answer(
     assert len(result["sources"]) == 2
 
 
+def test_evaluation_trace_is_hidden_by_default(
+    monkeypatch,
+    mock_retrieval,
+):
+    fake_llm = FakeLLM()
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        lambda question, results, provider=None: {
+            "verdict": "sufficient",
+            "reason": "The answer is supported.",
+        },
+    )
+
+    result = pipeline.generate_answer(
+        connection=None,
+        question="How long does delivery take outside Dhaka?",
+        provider=fake_llm,
+    )
+
+    assert "evaluation_trace" not in result
+
+
+def test_evaluation_trace_contains_retrieved_context(
+    monkeypatch,
+    mock_retrieval,
+    sample_results,
+):
+    fake_llm = FakeLLM()
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        lambda question, results, provider=None: {
+            "verdict": "sufficient",
+            "reason": "The delivery duration is explicitly stated.",
+        },
+    )
+
+    result = pipeline.generate_answer(
+        connection=None,
+        question="How long does delivery take outside Dhaka?",
+        provider=fake_llm,
+        include_evaluation_trace=True,
+    )
+
+    trace = result["evaluation_trace"]
+
+    assert trace["evidence_verdict"] == "sufficient"
+    assert len(trace["retrieved_context"]) == 2
+
+    first_chunk = trace["retrieved_context"][0]
+
+    assert first_chunk["source"] == (
+        "policies/shipping_policy.txt"
+    )
+    assert first_chunk["section"] == "2. Delivery Time"
+    assert "3-5 business days" in first_chunk["content"]
+    assert first_chunk["score"] == 0.7621
+
+    assert len(result["sources"]) == 2
+
+
+def test_insufficient_evidence_trace_preserves_context(
+    monkeypatch,
+    mock_retrieval,
+):
+    fake_llm = FakeLLM()
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        lambda question, results, provider=None: {
+            "verdict": "insufficient",
+            "reason": "The retrieved context does not answer the question.",
+        },
+    )
+
+    result = pipeline.generate_answer(
+        connection=None,
+        question="Who is the CEO?",
+        provider=fake_llm,
+        include_evaluation_trace=True,
+    )
+
+    assert fake_llm.called is False
+    assert result["sources"] == []
+
+    trace = result["evaluation_trace"]
+
+    assert trace["evidence_verdict"] == "insufficient"
+    assert len(trace["retrieved_context"]) == 2
+    assert trace["retrieved_context"][0]["content"]
+
+
 def test_insufficient_evidence_returns_fallback(
     monkeypatch,
     mock_retrieval,
