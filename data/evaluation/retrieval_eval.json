@@ -5,7 +5,10 @@
     "category": "supported",
     "answerable": true,
     "relevant_chunks": [
-      {"source": "policies/shipping_policy.txt", "chunk_index": 1}
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 1
+      }
     ]
   },
   {
@@ -14,7 +17,10 @@
     "category": "supported",
     "answerable": true,
     "relevant_chunks": [
-      {"source": "policies/shipping_policy.txt", "chunk_index": 2}
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 2
+      }
     ]
   },
   {
@@ -23,8 +29,14 @@
     "category": "supported",
     "answerable": true,
     "relevant_chunks": [
-      {"source": "operations/customer_faq.txt", "chunk_index": 1},
-      {"source": "policies/shipping_policy.txt", "chunk_index": 2}
+      {
+        "source": "operations/customer_faq.txt",
+        "chunk_index": 1
+      },
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 2
+      }
     ]
   },
   {
@@ -33,8 +45,14 @@
     "category": "supported",
     "answerable": true,
     "relevant_chunks": [
-      {"source": "operations/customer_faq.txt", "chunk_index": 0},
-      {"source": "policies/shipping_policy.txt", "chunk_index": 3}
+      {
+        "source": "operations/customer_faq.txt",
+        "chunk_index": 0
+      },
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 3
+      }
     ]
   },
   {
@@ -43,8 +61,14 @@
     "category": "supported",
     "answerable": true,
     "relevant_chunks": [
-      {"source": "operations/customer_faq.txt", "chunk_index": 3},
-      {"source": "policies/return_policy.txt", "chunk_index": 3}
+      {
+        "source": "operations/customer_faq.txt",
+        "chunk_index": 3
+      },
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 3
+      }
     ]
   },
   {
@@ -53,36 +77,42 @@
     "category": "supported",
     "answerable": true,
     "relevant_chunks": [
-      {"source": "policies/return_policy.txt", "chunk_index": 0}
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 0
+      }
     ]
   },
   {
-  "id": "Q007",
-  "question": "What should customers do if an item arrives damaged?",
-  "category": "supported",
-  "answerable": true,
-  "relevant_chunks": [
-    {
-      "source": "policies/return_policy.txt",
-      "chunk_index": 2
-    },
-    {
-      "source": "policies/return_policy.txt",
-      "chunk_index": 4
-    },
-    {
-      "source": "operations/customer_faq.txt",
-      "chunk_index": 4
-    }
-  ]
-},
+    "id": "Q007",
+    "question": "What should customers do if an item arrives damaged?",
+    "category": "supported",
+    "answerable": true,
+    "relevant_chunks": [
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 2
+      },
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 4
+      },
+      {
+        "source": "operations/customer_faq.txt",
+        "chunk_index": 4
+      }
+    ]
+  },
   {
     "id": "Q008",
     "question": "What is the capacity of the stainless steel water bottle?",
     "category": "supported",
     "answerable": true,
     "relevant_chunks": [
-      {"source": "products/product_catalog.txt", "chunk_index": 3}
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 3
+      }
     ]
   },
   {
@@ -91,7 +121,10 @@
     "category": "supported",
     "answerable": true,
     "relevant_chunks": [
-      {"source": "products/product_catalog.txt", "chunk_index": 2}
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 2
+      }
     ]
   },
   {
@@ -100,7 +133,10 @@
     "category": "supported",
     "answerable": true,
     "relevant_chunks": [
-      {"source": "policies/shipping_policy.txt", "chunk_index": 4}
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 4
+      }
     ]
   },
   {
@@ -109,8 +145,14 @@
     "category": "partially_supported",
     "answerable": false,
     "relevant_chunks": [
-      {"source": "policies/shipping_policy.txt", "chunk_index": 1},
-      {"source": "policies/shipping_policy.txt", "chunk_index": 4}
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 1
+      },
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 4
+      }
     ]
   },
   {
@@ -119,8 +161,14 @@
     "category": "partially_supported",
     "answerable": false,
     "relevant_chunks": [
-      {"source": "operations/customer_faq.txt", "chunk_index": 1},
-      {"source": "policies/shipping_policy.txt", "chunk_index": 2}
+      {
+        "source": "operations/customer_faq.txt",
+        "chunk_index": 1
+      },
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 2
+      }
     ]
   },
   {
@@ -136,5 +184,427 @@
     "category": "unsupported",
     "answerable": false,
     "relevant_chunks": []
+  },
+  {
+    "id": "Q015",
+    "question": "How many additional days should customers expect during severe weather?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "missing_value",
+    "relevant_chunks": [
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 1
+      },
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 4
+      }
+    ]
+  },
+  {
+    "id": "Q016",
+    "question": "What is the maximum delivery time outside Dhaka during courier disruptions?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "missing_value",
+    "relevant_chunks": [
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 1
+      },
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 4
+      }
+    ]
+  },
+  {
+    "id": "Q017",
+    "question": "How can a customer cancel an order after it has already been dispatched?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "policy_boundary",
+    "relevant_chunks": [
+      {
+        "source": "operations/customer_faq.txt",
+        "chunk_index": 2
+      }
+    ]
+  },
+  {
+    "id": "Q018",
+    "question": "Is a printed invoice specifically required when requesting a return?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "missing_value",
+    "relevant_chunks": [
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 1
+      }
+    ]
+  },
+  {
+    "id": "Q019",
+    "question": "What percentage of the purchase price is refunded for an approved return?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "missing_value",
+    "relevant_chunks": [
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 3
+      },
+      {
+        "source": "operations/customer_faq.txt",
+        "chunk_index": 3
+      }
+    ]
+  },
+  {
+    "id": "Q020",
+    "question": "Is every approved refund guaranteed to go back to the original payment method?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "policy_boundary",
+    "relevant_chunks": [
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 3
+      }
+    ]
+  },
+  {
+    "id": "Q021",
+    "question": "How long does the company take to approve a return request for a damaged item?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "missing_value",
+    "relevant_chunks": [
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 2
+      },
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 3
+      }
+    ]
+  },
+  {
+    "id": "Q022",
+    "question": "Does the backpack warranty cover water damage, and what are the claim conditions?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "missing_coverage_detail",
+    "relevant_chunks": [
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 1
+      }
+    ]
+  },
+  {
+    "id": "Q023",
+    "question": "Exactly how many USB-C charging adapters are currently available?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "missing_value",
+    "relevant_chunks": [
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 2
+      }
+    ]
+  },
+  {
+    "id": "Q024",
+    "question": "On what exact calendar date will a USB-C charging adapter arrive?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "missing_value",
+    "relevant_chunks": [
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 2
+      },
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 1
+      }
+    ]
+  },
+  {
+    "id": "Q025",
+    "question": "Can customers pay an additional fee for expedited delivery, and how much does it cost?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_service_detail",
+    "relevant_chunks": [
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 2
+      }
+    ]
+  },
+  {
+    "id": "Q026",
+    "question": "Can the free standard delivery offer be combined with express shipping?",
+    "category": "partially_supported",
+    "answerable": false,
+    "scenario": "policy_boundary",
+    "relevant_chunks": [
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 2
+      },
+      {
+        "source": "operations/customer_faq.txt",
+        "chunk_index": 1
+      }
+    ]
+  },
+  {
+    "id": "Q027",
+    "question": "What will the weather be in Chittagong tomorrow?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "out_of_scope",
+    "relevant_chunks": []
+  },
+  {
+    "id": "Q028",
+    "question": "What is the full name of Northstar Commerce's CEO?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_entity",
+    "relevant_chunks": []
+  },
+  {
+    "id": "Q029",
+    "question": "In which year was Northstar Commerce founded?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_entity",
+    "relevant_chunks": []
+  },
+  {
+    "id": "Q030",
+    "question": "What is the company's customer support phone number?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_contact_detail",
+    "relevant_chunks": []
+  },
+  {
+    "id": "Q031",
+    "question": "Which courier company delivers Northstar Commerce orders?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_service_detail",
+    "relevant_chunks": []
+  },
+  {
+    "id": "Q032",
+    "question": "Has order number NC-2026-1042 been dispatched?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_live_data",
+    "relevant_chunks": []
+  },
+  {
+    "id": "Q033",
+    "question": "Which credit cards and mobile payment services does the company accept?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_payment_detail",
+    "relevant_chunks": []
+  },
+  {
+    "id": "Q034",
+    "question": "What is the street address of the company's physical store?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_location",
+    "relevant_chunks": []
+  },
+  {
+    "id": "Q035",
+    "question": "What VAT percentage is charged on electronic products?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_policy_detail",
+    "relevant_chunks": []
+  },
+  {
+    "id": "Q036",
+    "question": "Can customers purchase products through monthly installment plans?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_payment_detail",
+    "relevant_chunks": []
+  },
+  {
+    "id": "Q037",
+    "question": "How many loyalty points does a customer earn for each BDT 1,000 spent?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_program_detail",
+    "relevant_chunks": []
+  },
+  {
+    "id": "Q038",
+    "question": "What was Northstar Commerce's total revenue in the previous quarter?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "out_of_scope",
+    "relevant_chunks": []
+  },
+  {
+    "id": "Q039",
+    "question": "Can customers exchange a product for a different model instead of requesting a refund?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_policy_detail",
+    "relevant_chunks": []
+  },
+  {
+    "id": "Q040",
+    "question": "What time do delivery services operate on Fridays?",
+    "category": "unsupported",
+    "answerable": false,
+    "scenario": "missing_schedule",
+    "relevant_chunks": []
+  },
+  {
+    "id": "Q041",
+    "question": "Which product has limited stock, and what is its listed price?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "multi_fact",
+    "relevant_chunks": [
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 2
+      }
+    ]
+  },
+  {
+    "id": "Q042",
+    "question": "What is the Everyday Backpack's price and warranty period?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "multi_fact",
+    "relevant_chunks": [
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 1
+      }
+    ]
+  },
+  {
+    "id": "Q043",
+    "question": "What is the Wireless Headphones' price and warranty period?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "multi_fact",
+    "relevant_chunks": [
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 0
+      }
+    ]
+  },
+  {
+    "id": "Q044",
+    "question": "What is the power output of the USB-C Charging Adapter?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "direct_lookup",
+    "relevant_chunks": [
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 2
+      }
+    ]
+  },
+  {
+    "id": "Q045",
+    "question": "What is the Stainless Steel Water Bottle's price, and does it have a warranty?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "multi_fact",
+    "relevant_chunks": [
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 3
+      }
+    ]
+  },
+  {
+    "id": "Q046",
+    "question": "What are the standard delivery charges inside Dhaka and outside Dhaka?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "multi_fact",
+    "relevant_chunks": [
+      {
+        "source": "policies/shipping_policy.txt",
+        "chunk_index": 2
+      }
+    ]
+  },
+  {
+    "id": "Q047",
+    "question": "Can a customer request cancellation before dispatch, and what information should they provide?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "multi_fact",
+    "relevant_chunks": [
+      {
+        "source": "operations/customer_faq.txt",
+        "chunk_index": 2
+      }
+    ]
+  },
+  {
+    "id": "Q048",
+    "question": "How soon should a damaged or incorrect item be reported, and might photo evidence be requested?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "multi_fact",
+    "relevant_chunks": [
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 2
+      }
+    ]
+  },
+  {
+    "id": "Q049",
+    "question": "What condition must a product meet to qualify for a standard return?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "direct_lookup",
+    "relevant_chunks": [
+      {
+        "source": "policies/return_policy.txt",
+        "chunk_index": 1
+      }
+    ]
+  },
+  {
+    "id": "Q050",
+    "question": "Is the USB-C Charging Adapter completely out of stock?",
+    "category": "supported",
+    "answerable": true,
+    "scenario": "misleading_wording",
+    "relevant_chunks": [
+      {
+        "source": "products/product_catalog.txt",
+        "chunk_index": 2
+      }
+    ]
   }
 ]

@@ -33,9 +33,10 @@ def load_dataset(path: Path) -> list[dict]:
 
 
 def calculate_classification_metrics(cases: list[dict]) -> dict:
+    """Calculate classification metrics and account for assessment failures."""
     valid_cases = [
         case for case in cases
-        if case["predicted_verdict"] in VERDICTS
+        if case.get("predicted_verdict") in VERDICTS
     ]
 
     confusion_matrix = {
@@ -48,23 +49,22 @@ def calculate_classification_metrics(cases: list[dict]) -> dict:
             case["predicted_verdict"]
         ] += 1
 
-    total = len(valid_cases)
+    requested = len(cases)
+    successful = len(valid_cases)
     correct = sum(
         case["expected_verdict"] == case["predicted_verdict"]
         for case in valid_cases
     )
+    errors = requested - successful
 
     per_class = {}
-
     for verdict in VERDICTS:
         true_positive = confusion_matrix[verdict][verdict]
-
         false_positive = sum(
             confusion_matrix[other][verdict]
             for other in VERDICTS
             if other != verdict
         )
-
         false_negative = sum(
             confusion_matrix[verdict][other]
             for other in VERDICTS
@@ -75,12 +75,10 @@ def calculate_classification_metrics(cases: list[dict]) -> dict:
             true_positive / (true_positive + false_positive)
             if true_positive + false_positive else 0.0
         )
-
         recall = (
             true_positive / (true_positive + false_negative)
             if true_positive + false_negative else 0.0
         )
-
         f1 = (
             2 * precision * recall / (precision + recall)
             if precision + recall else 0.0
@@ -98,7 +96,6 @@ def calculate_classification_metrics(cases: list[dict]) -> dict:
         if case["expected_verdict"] != "sufficient"
         and case["predicted_verdict"] == "sufficient"
     ]
-
     false_rejection = [
         case for case in valid_cases
         if case["expected_verdict"] == "sufficient"
@@ -106,9 +103,18 @@ def calculate_classification_metrics(cases: list[dict]) -> dict:
     ]
 
     return {
-        "evaluated_cases": total,
+        "questions_requested": requested,
+        "evaluated_cases": successful,
+        "successful_assessments": successful,
+        "assessment_errors": errors,
+        "assessment_coverage": (
+            round(successful / requested, 4) if requested else 0.0
+        ),
         "correct_cases": correct,
-        "accuracy": round(correct / total, 4) if total else 0.0,
+        "accuracy": round(correct / requested, 4) if requested else 0.0,
+        "valid_assessment_accuracy": (
+            round(correct / successful, 4) if successful else 0.0
+        ),
         "confusion_matrix": confusion_matrix,
         "per_class": per_class,
         "false_acceptance_count": len(false_acceptance),
@@ -179,16 +185,6 @@ def evaluate(dataset: list[dict], k: int) -> dict:
             )
 
     summary = calculate_classification_metrics(cases)
-    summary["assessment_coverage"] = (
-            round(summary["evaluated_cases"] / len(dataset), 4)
-            if dataset
-            else 0.0
-    )
-
-    summary["questions_requested"] = len(dataset)
-    summary["assessment_errors"] = sum(
-        case["error"] is not None for case in cases
-    )
     summary["k"] = k
     summary["model"] = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
 
