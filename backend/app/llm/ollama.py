@@ -1,8 +1,9 @@
+
 import json
 import os
+
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
-
 
 
 class LLMProviderError(Exception):
@@ -10,6 +11,7 @@ class LLMProviderError(Exception):
 
 
 class OllamaProvider:
+
     def __init__(
         self,
         base_url: str | None = None,
@@ -17,23 +19,27 @@ class OllamaProvider:
         timeout: int = 120,
     ):
         self.base_url = (
-                base_url
-                or os.getenv("OLLAMA_BASE_URL")
-                or ("http" + "://" + "host.docker.internal:11434")
+            base_url
+            or os.getenv("OLLAMA_BASE_URL")
+            or ("http" + "://" + "host.docker.internal:11434")
         ).rstrip("/")
 
         self.model = model or os.getenv(
             "OLLAMA_MODEL",
             "qwen2.5:3b",
         )
-
         self.timeout = timeout
 
     def generate(
         self,
         system_prompt: str,
         user_prompt: str,
+        response_format: str | None = None,
     ) -> str:
+
+        if response_format not in {None, "json"}:
+            raise ValueError("Unsupported response format.")
+
         url = f"{self.base_url}/api/chat"
 
         payload = {
@@ -47,6 +53,9 @@ class OllamaProvider:
                 "temperature": 0.1,
             },
         }
+
+        if response_format is not None:
+            payload["format"] = response_format
 
         request = Request(
             url,

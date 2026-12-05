@@ -116,8 +116,8 @@
   {
     "id": "Q012",
     "question": "Does free delivery apply to every order?",
-    "category": "ambiguous",
-    "answerable": true,
+    "category": "partially_supported",
+    "answerable": false,
     "relevant_chunks": [
       {"source": "operations/customer_faq.txt", "chunk_index": 1},
       {"source": "policies/shipping_policy.txt", "chunk_index": 2}
