@@ -1,24 +1,27 @@
 
 import pytest
-
+from app.rag.evidence import EvidenceAssessmentError
 from app.rag import pipeline
 
 
 class FakeLLM:
-    def __init__(self):
+
+    def __init__(self, response="Generated grounded answer."):
         self.called = False
         self.system_prompt = None
         self.user_prompt = None
+        self.response = response
 
     def generate(self, system_prompt, user_prompt):
         self.called = True
         self.system_prompt = system_prompt
         self.user_prompt = user_prompt
-        return "Delivery takes 3-5 business days."
+        return self.response
 
 
 @pytest.fixture
 def sample_results():
+
     return [
         {
             "source": "policies/shipping_policy.txt",
@@ -37,10 +40,8 @@ def sample_results():
     ]
 
 
-def test_relevant_context_generates_answer(
-    monkeypatch, sample_results
-):
-    fake_llm = FakeLLM()
+@pytest.fixture
+def mock_retrieval(monkeypatch, sample_results):
 
     monkeypatch.setattr(
         pipeline,
@@ -54,6 +55,31 @@ def test_relevant_context_generates_answer(
         lambda connection, vector, k: sample_results,
     )
 
+
+def test_sufficient_evidence_generates_answer(
+    monkeypatch,
+    mock_retrieval,
+    sample_results,
+):
+
+    fake_llm = FakeLLM("Delivery takes 3-5 business days.")
+
+    assessment_calls = []
+
+    def fake_assessment(question, results, provider=None):
+        assessment_calls.append((question, results, provider))
+
+        return {
+            "verdict": "sufficient",
+            "reason": "The delivery time is explicitly stated.",
+        }
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        fake_assessment,
+    )
+
     result = pipeline.generate_answer(
         connection=None,
         question="How long does delivery take outside Dhaka?",
@@ -63,13 +89,86 @@ def test_relevant_context_generates_answer(
     assert fake_llm.called is True
     assert result["answer"] == "Delivery takes 3-5 business days."
     assert len(result["sources"]) == 2
+
     assert result["sources"][0]["source"] == (
         "policies/shipping_policy.txt"
     )
+
     assert "3-5 business days" in fake_llm.user_prompt
+    assert fake_llm.system_prompt == pipeline.SYSTEM_PROMPT
+
+    assert len(assessment_calls) == 1
+    assert assessment_calls[0][1] is sample_results
 
 
-def test_low_relevance_skips_llm(monkeypatch):
+def test_partial_evidence_generates_qualified_answer(
+    monkeypatch,
+    mock_retrieval,
+):
+
+    fake_llm = FakeLLM(
+        "Delivery may take longer during severe weather, "
+        "but the exact delay duration is not specified."
+    )
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        lambda question, results, provider=None: {
+            "verdict": "partial",
+            "reason": "The context mentions delays but gives no duration.",
+        },
+    )
+
+    result = pipeline.generate_answer(
+        connection=None,
+        question="How long will delivery take during severe weather?",
+        provider=fake_llm,
+    )
+
+    assert fake_llm.called is True
+    assert "unspecified" in fake_llm.user_prompt
+
+    assert "no duration" in fake_llm.user_prompt
+
+    assert fake_llm.system_prompt == (
+        pipeline.PARTIAL_SYSTEM_PROMPT
+    )
+
+    assert len(result["sources"]) == 2
+
+
+def test_insufficient_evidence_returns_fallback(
+    monkeypatch,
+    mock_retrieval,
+):
+
+    fake_llm = FakeLLM()
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        lambda question, results, provider=None: {
+            "verdict": "insufficient",
+            "reason": "The context contains no weather forecast.",
+        },
+    )
+
+    result = pipeline.generate_answer(
+        connection=None,
+        question="What is the weather in Dhaka today?",
+        provider=fake_llm,
+    )
+
+    assert fake_llm.called is False
+    assert result["answer"] == pipeline.INSUFFICIENT_EVIDENCE
+    assert result["sources"] == []
+
+
+def test_low_relevance_skips_evidence_assessment(
+    monkeypatch,
+):
+
     fake_llm = FakeLLM()
 
     weak_results = [
@@ -94,6 +193,15 @@ def test_low_relevance_skips_llm(monkeypatch):
         lambda connection, vector, k: weak_results,
     )
 
+    def unexpected_assessment(*args, **kwargs):
+        pytest.fail("Evidence assessment should not run.")
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        unexpected_assessment,
+    )
+
     result = pipeline.generate_answer(
         connection=None,
         question="What is your office address?",
@@ -106,6 +214,7 @@ def test_low_relevance_skips_llm(monkeypatch):
 
 
 def test_empty_retrieval_returns_fallback(monkeypatch):
+
     fake_llm = FakeLLM()
 
     monkeypatch.setattr(
@@ -120,6 +229,15 @@ def test_empty_retrieval_returns_fallback(monkeypatch):
         lambda connection, vector, k: [],
     )
 
+    def unexpected_assessment(*args, **kwargs):
+        pytest.fail("Evidence assessment should not run.")
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        unexpected_assessment,
+    )
+
     result = pipeline.generate_answer(
         connection=None,
         question="Unknown question",
@@ -131,21 +249,89 @@ def test_empty_retrieval_returns_fallback(monkeypatch):
     assert result["sources"] == []
 
 
-def test_llm_error_propagates(monkeypatch, sample_results):
+def test_evidence_provider_is_passed_separately(
+    monkeypatch,
+    mock_retrieval,
+):
+
+    answer_provider = FakeLLM()
+    evidence_provider = object()
+
+    received_providers = []
+
+    def fake_assessment(question, results, provider=None):
+        received_providers.append(provider)
+
+        return {
+            "verdict": "sufficient",
+            "reason": "The answer is supported.",
+        }
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        fake_assessment,
+    )
+
+    pipeline.generate_answer(
+        connection=None,
+        question="How long does delivery take?",
+        provider=answer_provider,
+        evidence_provider=evidence_provider,
+    )
+
+    assert received_providers == [evidence_provider]
+    assert answer_provider.called is True
+
+
+def test_assessment_error_propagates(
+    monkeypatch,
+    mock_retrieval,
+):
+
+    fake_llm = FakeLLM()
+
+    def broken_assessment(question, results, provider=None):
+        raise EvidenceAssessmentError(
+            "Invalid assessment."
+        )
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        broken_assessment,
+    )
+
+    with pytest.raises(
+        EvidenceAssessmentError,
+        match="Invalid assessment",
+    ):
+        pipeline.generate_answer(
+            connection=None,
+            question="How long does delivery take?",
+            provider=fake_llm,
+        )
+
+    assert fake_llm.called is False
+
+
+def test_answer_generation_error_propagates(
+    monkeypatch,
+    mock_retrieval,
+):
+
     class BrokenLLM:
+
         def generate(self, system_prompt, user_prompt):
             raise RuntimeError("Mock LLM failure")
 
     monkeypatch.setattr(
         pipeline,
-        "embed_query",
-        lambda question: [0.1, 0.2, 0.3],
-    )
-
-    monkeypatch.setattr(
-        pipeline,
-        "search_chunks",
-        lambda connection, vector, k: sample_results,
+        "assess_evidence",
+        lambda question, results, provider=None: {
+            "verdict": "sufficient",
+            "reason": "The answer is supported.",
+        },
     )
 
     with pytest.raises(RuntimeError, match="Mock LLM failure"):

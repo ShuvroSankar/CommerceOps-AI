@@ -1,0 +1,190 @@
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.llm.ollama import LLMProviderError
+from app.rag.evidence import EvidenceAssessmentError
+
+
+@pytest.fixture
+def client():
+    return TestClient(app)
+
+
+class FakeConnection:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        return False
+
+
+def test_chat_success(monkeypatch, client):
+    def fake_generate_answer(connection, question, k):
+        assert question == "How long does delivery take outside Dhaka?"
+        assert k == 5
+
+        return {
+            "answer": "Delivery takes 3-5 business days.",
+            "sources": [
+                {
+                    "source": "policies/shipping_policy.txt",
+                    "section": "2. Delivery Time",
+                    "chunk_index": 1,
+                    "score": 0.76,
+                }
+            ],
+        }
+
+    monkeypatch.setattr(
+        "app.main.psycopg.connect",
+        lambda database_url: FakeConnection(),
+    )
+    monkeypatch.setattr(
+        "app.main.generate_answer",
+        fake_generate_answer,
+    )
+
+    response = client.post(
+        "/chat",
+        json={
+            "question": "How long does delivery take outside Dhaka?"
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "question": "How long does delivery take outside Dhaka?",
+        "answer": "Delivery takes 3-5 business days.",
+        "sources": [
+            {
+                "source": "policies/shipping_policy.txt",
+                "section": "2. Delivery Time",
+                "chunk_index": 1,
+                "score": 0.76,
+            }
+        ],
+    }
+
+
+def test_chat_accepts_custom_k(monkeypatch, client):
+    def fake_generate_answer(connection, question, k):
+        assert k == 3
+        return {
+            "answer": "Test answer.",
+            "sources": [],
+        }
+
+    monkeypatch.setattr(
+        "app.main.psycopg.connect",
+        lambda database_url: FakeConnection(),
+    )
+    monkeypatch.setattr(
+        "app.main.generate_answer",
+        fake_generate_answer,
+    )
+
+    response = client.post(
+        "/chat",
+        json={"question": "Test question?", "k": 3},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["answer"] == "Test answer."
+
+
+def test_chat_rejects_empty_question(client):
+    response = client.post(
+        "/chat",
+        json={"question": ""},
+    )
+
+    assert response.status_code == 422
+
+
+def test_chat_rejects_question_over_1000_characters(client):
+    response = client.post(
+        "/chat",
+        json={"question": "a" * 1001},
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("k", [0, 21, -1])
+def test_chat_rejects_invalid_k(client, k):
+    response = client.post(
+        "/chat",
+        json={
+            "question": "Test question?",
+            "k": k,
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_chat_database_error_returns_503(monkeypatch, client):
+    def broken_connection(database_url):
+        raise RuntimeError("Database unavailable")
+
+    monkeypatch.setattr(
+        "app.main.psycopg.connect",
+        broken_connection,
+    )
+
+    response = client.post(
+        "/chat",
+        json={"question": "Test question?"},
+    )
+
+    assert response.status_code == 503
+    assert "Chat request failed" in response.json()["detail"]
+
+
+def test_chat_llm_error_returns_503(monkeypatch, client):
+    def fake_generate_answer(connection, question, k):
+        raise LLMProviderError("Ollama unavailable")
+
+    monkeypatch.setattr(
+        "app.main.psycopg.connect",
+        lambda database_url: FakeConnection(),
+    )
+    monkeypatch.setattr(
+        "app.main.generate_answer",
+        fake_generate_answer,
+    )
+
+    response = client.post(
+        "/chat",
+        json={"question": "Test question?"},
+    )
+
+    assert response.status_code == 503
+    assert "Language model unavailable" in response.json()["detail"]
+
+
+def test_chat_evidence_assessment_error_returns_503(
+    monkeypatch,
+    client,
+):
+    def fake_generate_answer(connection, question, k):
+        raise EvidenceAssessmentError("Invalid assessment")
+
+    monkeypatch.setattr(
+        "app.main.psycopg.connect",
+        lambda database_url: FakeConnection(),
+    )
+    monkeypatch.setattr(
+        "app.main.generate_answer",
+        fake_generate_answer,
+    )
+
+    response = client.post(
+        "/chat",
+        json={"question": "Test question?"},
+    )
+
+    assert response.status_code == 503
+    assert "Chat request failed" in response.json()["detail"]

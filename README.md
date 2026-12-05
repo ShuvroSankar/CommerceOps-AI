@@ -74,7 +74,41 @@ The current evaluation shows no measurable improvement from hybrid retrieval ove
 
 **Known limitation**
 
-Both retrieval approaches return irrelevant document chunks for the two unsupported evaluation questions. Retrieval relevance and answerability are separate concerns; improving unsupported-question detection and abstention requires additional evaluation and threshold work.
+Semantic and hybrid retrieval can return irrelevant chunks for unsupported questions. The production pipeline now uses a separate evidence sufficiency assessment to distinguish supported, partially supported, and unsupported questions before answer generation. Further evaluation on a larger and more diverse dataset is still needed.
+
+### Milestone 5 — Evidence Sufficiency Assessment and Production Integration
+
+- [x] Evidence sufficiency evaluator using Ollama JSON responses
+- [x] Three evidence verdicts: sufficient, partial, and insufficient
+- [x] Structured response validation and assessment error handling
+- [x] Qualified answer generation for partially supported questions
+- [x] Abstention when retrieved context is insufficient
+- [x] Evidence evaluation dataset with 14 questions
+- [x] Evidence assessment evaluation with per-class metrics
+- [x] Production integration into the RAG pipeline
+- [x] Separate evidence assessment and answer generation providers
+- [x] Pipeline and API-level tests
+- [x] Real API integration tests with PostgreSQL and Ollama
+
+**Evidence evaluation results**
+
+- Evaluation questions: 14
+- Accuracy: 1.0000
+- False acceptance: 0
+- False rejection: 0
+
+These results are from a small, curated evaluation dataset and should not be interpreted as evidence of general reliability across unseen questions.
+
+**Production behavior**
+
+- Sufficient evidence: Generate a grounded answer.
+- Partial evidence: Generate a qualified answer and explicitly identify missing information.
+- Insufficient evidence: Return an abstention response without unsupported sources.
+
+**Verification**
+
+- Automated test suite: 57 passed
+- Real API scenarios verified: supported, partially supported, and unsupported questions
 
 ## API Endpoints
 
@@ -157,9 +191,9 @@ New database initialization also includes the full-text search column and GIN in
 
 ## Planned Work
 
-- Improve unsupported-question detection and answer abstention
-- Expand retrieval evaluation coverage
-- Evaluate retrieval parameters and ranking strategies on a larger dataset
+- Expand evidence evaluation with more diverse and challenging questions
+- Improve evidence assessment robustness on unseen questions
+- Evaluate retrieval and evidence assessment together on a larger benchmark
 - Document ingestion API
 - Next.js frontend and operations dashboard
 - Business analytics and reporting
