@@ -1,0 +1,362 @@
+[
+  {
+    "id": "G001",
+    "question": "What is the price of the Studio Wireless Headphones?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G002",
+    "question": "How long can the Studio Wireless Headphones operate at 50% volume?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G003",
+    "question": "What is the capacity of the Trail Daypack?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G004",
+    "question": "How much liquid does the Insulated Steel Bottle hold?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G005",
+    "question": "How long can the Rechargeable Desk Lamp operate on its lowest brightness setting?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G006",
+    "question": "What is the warranty period for the Compact Power Bank?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G007",
+    "question": "How long does standard delivery take inside Dhaka?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G008",
+    "question": "What is the standard delivery charge outside Dhaka?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G009",
+    "question": "What merchandise subtotal qualifies an order for free standard delivery?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G010",
+    "question": "How many calendar days after delivery does a customer have to request a standard return?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G011",
+    "question": "Within how many hours should a customer report an item that arrived damaged?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G012",
+    "question": "When are approved refunds initiated after the returned item passes inspection?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G013",
+    "question": "Which mobile financial services are accepted as payment methods?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G014",
+    "question": "How must customers pay for cash-on-delivery orders?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G015",
+    "question": "When does the product warranty period begin?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G016",
+    "question": "Is accidental damage covered by the warranty policy?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G017",
+    "question": "When is the order tracking link sent to customers?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G018",
+    "question": "At what stage can a customer request order cancellation?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G019",
+    "question": "What are the customer support operating hours in Bangladesh Standard Time?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G020",
+    "question": "When must a promotional code be entered to receive its discount?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "G021",
+    "question": "What is the price of the Studio Wireless Headphones, and what is their exact weight?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G022",
+    "question": "What is the headphone battery life, and how long does a full recharge take?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G023",
+    "question": "What is the Trail Daypack's capacity, and what is the maximum laptop screen size it accommodates?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G024",
+    "question": "What is the Compact Power Bank's maximum output, and how long does it take to recharge fully?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G025",
+    "question": "How many brightness levels does the desk lamp have, and how long does it take to recharge?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G026",
+    "question": "How long does standard delivery take outside Dhaka, and what compensation is provided for late delivery?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G027",
+    "question": "What is the standard delivery fee inside Dhaka, and is same-day delivery available?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G028",
+    "question": "What is the free-delivery threshold, and how much does express delivery cost?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G029",
+    "question": "How long is the return request window, and what is the guaranteed date a refund will reach the customer's bank?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G030",
+    "question": "How soon must a damaged item be reported, and how long does replacement approval take?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G031",
+    "question": "Are refunds sent to the original payment method, and is a cash-refund alternative guaranteed?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G032",
+    "question": "Which card networks are accepted, and can customers pay through installments?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G033",
+    "question": "Which payment methods are accepted, and can customers pay in foreign currency?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G034",
+    "question": "What is the desk lamp's warranty period, and what is the fixed repair completion time?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G035",
+    "question": "What is the warranty inspection process, and how many business days does a warranty repair take?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G036",
+    "question": "How do customers receive tracking information, and which specific delivery courier is used?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G037",
+    "question": "When can an order be cancelled, and what is the exact daily dispatch cutoff hour?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G038",
+    "question": "How many promotional codes can normally be used per order, and what referral reward is offered?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G039",
+    "question": "When is customer support available, and what is its guaranteed response time?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G040",
+    "question": "What email address can customers use to contact support, and what is the telephone hotline number?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "G041",
+    "question": "How many Studio Wireless Headphones are currently available in the warehouse?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G042",
+    "question": "In which country are Morrow Market products manufactured?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G043",
+    "question": "On what date will the Compact Power Bank be restocked?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G044",
+    "question": "What is the exact weight of the Studio Wireless Headphones?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G045",
+    "question": "What is the express delivery charge?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G046",
+    "question": "What inventory management software does Morrow Market use?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G047",
+    "question": "What is Morrow Market's monthly logistics budget?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G048",
+    "question": "What bank account number is used for refund processing?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G049",
+    "question": "Does Morrow Market charge a restocking fee for returned products?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G050",
+    "question": "What is the company's registered business address?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G051",
+    "question": "What domain is used for the order-tracking links sent by SMS?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G052",
+    "question": "What is Morrow Market's company registration number?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G053",
+    "question": "How many days does a warranty repair take to complete?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G054",
+    "question": "Which external service center handles warranty inspections?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G055",
+    "question": "Which staff role has authority to approve order cancellation requests?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G056",
+    "question": "What is the URL of Morrow Market's customer-support form?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G057",
+    "question": "How many customer-support agents does Morrow Market employ?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G058",
+    "question": "What is Morrow Market's VAT registration number?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G059",
+    "question": "Which delivery company handles Morrow Market orders?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "G060",
+    "question": "What is the exact inventory quantity of the Trail Daypack?",
+    "category": "unsupported",
+    "answerable": false
+  }
+]

@@ -1,0 +1,21 @@
+MORROW MARKET
+PAYMENT POLICY
+Version: 1.0
+
+ACCEPTED PAYMENT METHODS:
+- Cash on delivery (COD).
+- Visa and Mastercard credit or debit cards.
+- bKash.
+- Nagad.
+
+ONLINE PAYMENTS:
+- Online card payments are processed through the payment gateway displayed at checkout.
+- Customers should not share their card PIN, one-time password, or banking password with Morrow Market staff.
+- A successful payment confirmation is required before an online-paid order is prepared for dispatch.
+
+CASH ON DELIVERY:
+- COD is available for eligible delivery addresses.
+- The checkout page displays COD availability for the customer's address.
+- COD orders must be paid in cash to the delivery partner at the time of delivery.
+
+The policy does not specify installment plans, foreign-currency payments, cryptocurrency, bank-transfer payments, or a separate COD service fee.

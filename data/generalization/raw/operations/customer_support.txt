@@ -1,0 +1,20 @@
+MORROW MARKET
+CUSTOMER SUPPORT PROCEDURES
+Version: 1.0
+
+CONTACT CHANNELS:
+- Customers can contact support using the form in the Help section of the website.
+- Support requests should include the order number when the question concerns an existing order.
+- Customers can also email support@morrow.example.
+
+SUPPORT HOURS:
+- The support team operates Saturday through Thursday.
+- Support hours are 9:00 AM to 6:00 PM Bangladesh Standard Time.
+- The support team is closed on Fridays and public holidays.
+
+RESPONSE HANDLING:
+- Requests are reviewed in the order received.
+- Customers receive an acknowledgement after submitting the support form.
+- An acknowledgement confirms receipt of a request; it does not mean that the issue has been resolved.
+
+The support policy does not specify a guaranteed response time, a telephone hotline, live chat availability, or 24-hour support.

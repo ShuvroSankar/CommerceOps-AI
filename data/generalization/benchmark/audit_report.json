@@ -1,0 +1,421 @@
+{
+  "benchmark": "Morrow Market Independent Generalization Benchmark",
+  "version": "1.0",
+  "audit_status": "passed",
+  "audit_scope": "Manual question-by-question comparison against all eight source documents",
+  "audited_at_utc": "2026-12-06T10:37:20.768506+00:00",
+  "question_count": 60,
+  "category_counts": {
+    "supported": 20,
+    "partially_supported": 20,
+    "unsupported": 20
+  },
+  "unique_question_ids": 60,
+  "answerable_label_check": "passed",
+  "source_document_count": 8,
+  "benchmark_sha256": "eb5c814b499109f07f33b5feab82111bf9c9b889dd0e0d1d0420c1473dcddd4d",
+  "source_documents": [
+    {
+      "path": "data/generalization/raw/operations/customer_support.txt",
+      "sha256": "4db164505c2395c4c425167ebce4c0a7c6f54d8717450f655964764669c58556"
+    },
+    {
+      "path": "data/generalization/raw/operations/orders_policy.txt",
+      "sha256": "eceb1cfd0f60baffd58a104eed8889a7d0a18aaa81ba03125398da107530e93b"
+    },
+    {
+      "path": "data/generalization/raw/policies/discount_policy.txt",
+      "sha256": "4ac66007bc448ed6f43035cd5a8dfff72ca5106fb0666e1f2dcf1743ca00a5e2"
+    },
+    {
+      "path": "data/generalization/raw/policies/payment_policy.txt",
+      "sha256": "df292f8cb326367d6476e4332119683959854ecca84e958c6e91e65729fad4a0"
+    },
+    {
+      "path": "data/generalization/raw/policies/return_refund_policy.txt",
+      "sha256": "ef47dbaeee9b436ea12c99290c6ddecdd9fc3b92b176e9d6ff0ddf7a647855ff"
+    },
+    {
+      "path": "data/generalization/raw/policies/shipping_policy.txt",
+      "sha256": "bba0ad86e2c04800b262a5f509daa646505807c3cd3b10bed8b7b6f7772314e3"
+    },
+    {
+      "path": "data/generalization/raw/policies/warranty_policy.txt",
+      "sha256": "7e16ddf529f6c6c26483013b54e0baa090e669a62843e4c6186a4a8cd0204f3f"
+    },
+    {
+      "path": "data/generalization/raw/products/product_catalog.txt",
+      "sha256": "913a0f41a720de95d14899667142c1198a19f5864cd98497a5776c6b5083a8da"
+    }
+  ],
+  "question_audit": [
+    {
+      "id": "G001",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G002",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G003",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G004",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G005",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G006",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G007",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G008",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G009",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G010",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G011",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G012",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G013",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G014",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G015",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G016",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G017",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G018",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G019",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G020",
+      "category": "supported",
+      "answerable": true,
+      "review_status": "passed"
+    },
+    {
+      "id": "G021",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G022",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G023",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G024",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G025",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G026",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G027",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G028",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G029",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G030",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G031",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G032",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G033",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G034",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G035",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G036",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G037",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G038",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G039",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G040",
+      "category": "partially_supported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G041",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G042",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G043",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G044",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G045",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G046",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G047",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G048",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G049",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G050",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G051",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G052",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G053",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G054",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G055",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G056",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G057",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G058",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G059",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    },
+    {
+      "id": "G060",
+      "category": "unsupported",
+      "answerable": false,
+      "review_status": "passed"
+    }
+  ],
+  "audit_notes": [
+    "Explicitly documented negative answers are treated as answerable.",
+    "A policy statement that a detail is not specified is not treated as proof that the detail does not exist.",
+    "Partially supported questions contain both documented and unresolved requirements.",
+    "Unsupported questions request information not established by the corpus.",
+    "No assessor prompts, thresholds, or model outputs were used to assign these labels."
+  ],
+  "freeze_status": "frozen_before_model_evaluation"
+}

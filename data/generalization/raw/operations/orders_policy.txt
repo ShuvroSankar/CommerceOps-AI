@@ -1,0 +1,21 @@
+MORROW MARKET
+ORDER TRACKING AND CANCELLATION POLICY
+Version: 1.0
+
+ORDER TRACKING:
+- A tracking link is sent by SMS after an order is handed to the delivery partner.
+- Customers can also view the order status from the Orders section of their account.
+- Tracking information may take up to 12 hours to appear after dispatch notification.
+
+ORDER CANCELLATION:
+- Customers may request cancellation before the order is handed to the delivery partner.
+- Once the order has been handed to the delivery partner, cancellation through the website is unavailable.
+- Customers should contact customer support for guidance if they no longer want an order that has already been dispatched.
+- A cancellation request is not confirmed until the customer receives a cancellation notification.
+
+ORDER CHANGES:
+- Delivery address changes may be requested before dispatch.
+- Address changes are subject to confirmation by customer support.
+- Product substitutions are not supported after order confirmation.
+
+The policy does not specify a guaranteed cancellation approval time, a dispatch cutoff hour, or the ability to edit an order after it has been handed to the delivery partner.

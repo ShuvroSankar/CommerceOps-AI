@@ -1,0 +1,51 @@
+MORROW MARKET
+PRODUCT CATALOG
+Version: 1.0
+
+PRODUCT: MM-AUD-110
+Name: Studio Wireless Headphones
+Price: BDT 3,200
+Stock Status: In Stock
+Description: Over-ear wireless headphones with Bluetooth 5.3 and a built-in microphone.
+Battery Life: Up to 30 hours at 50% volume.
+Warranty: 12 months from the delivery date.
+Included Accessories: USB-C charging cable and carrying pouch.
+
+PRODUCT: MM-PWR-220
+Name: Compact Power Bank
+Price: BDT 1,450
+Stock Status: Limited Stock
+Description: 10,000mAh power bank with USB-C input and output.
+Output: Maximum 20W.
+Warranty: 6 months from the delivery date.
+Included Accessories: USB-C charging cable.
+
+PRODUCT: MM-BAG-330
+Name: Trail Daypack
+Price: BDT 2,100
+Stock Status: In Stock
+Description: 18-litre water-resistant backpack with a padded laptop sleeve.
+Material: Polyester fabric.
+Warranty: 6 months from the delivery date.
+Included Accessories: None.
+
+PRODUCT: MM-LMP-440
+Name: Rechargeable Desk Lamp
+Price: BDT 1,850
+Stock Status: In Stock
+Description: LED desk lamp with three brightness levels and a rechargeable battery.
+Charging Port: USB-C.
+Battery Life: Up to 8 hours on the lowest brightness setting.
+Warranty: 12 months from the delivery date.
+Included Accessories: USB-C charging cable.
+
+PRODUCT: MM-BTL-550
+Name: Insulated Steel Bottle
+Price: BDT 780
+Stock Status: In Stock
+Description: Stainless steel bottle with a 600ml capacity.
+Care: Hand washing is recommended.
+Warranty: No warranty.
+Included Accessories: None.
+
+Prices and stock statuses in this catalog may change. The catalog does not specify exact warehouse quantities, future restocking dates, or product manufacturing locations.
