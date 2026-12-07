@@ -11,7 +11,7 @@ from app.rag.evidence_two_pass_selective import assess_evidence
 ARTIFACT = Path("/data/generalization/benchmark/retrieval_frozen_k5.json")
 OUTPUT = Path(
     "/data/generalization/evaluation/"
-    "two_pass_selective_five_case_diagnostic_v4.json"
+    "two_pass_selective_five_case_diagnostic_v5.json"
 )
 TARGET_IDS = ["G013", "G026", "G038", "G039", "G040"]
 

@@ -16,6 +16,7 @@ from app.rag.evidence_two_stage_v2 import (
 )
 from app.rag.evidence_candidate import (
     assess_evidence as assess_two_stage_candidate,
+    build_candidates,
 )
 from app.rag.evidence_two_pass import (
     assess_evidence as assess_two_pass,
@@ -370,6 +371,156 @@ def audit_candidate_quotes(records):
     }
 
 
+def audit_selective_evidence(records):
+    """Audit selective candidate IDs and exact source quotation integrity."""
+
+    requirements_checked = 0
+    candidate_sources = {"stored": 0, "reconstructed": 0}
+
+    channel_stats = {
+        "positive": {"quotes": 0, "valid": 0, "invalid": []},
+        "negative": {"quotes": 0, "valid": 0, "invalid": []},
+    }
+    invalid_requirements = []
+
+    for record in records:
+        if record.get("error") is not None:
+            continue
+
+        requirements = record.get("requirements", [])
+        requirements_checked += len(requirements)
+
+        if "candidates" in record:
+            candidates = record["candidates"]
+            candidate_sources["stored"] += 1
+        else:
+            candidates = build_candidates(
+                record.get("retrieved_context", [])
+            )
+            candidate_sources["reconstructed"] += 1
+
+        if not isinstance(candidates, list):
+            candidates = []
+
+        candidate_lookup = {
+            item["id"]: item["content"]
+            for item in candidates
+            if isinstance(item, dict)
+            and isinstance(item.get("id"), str)
+            and isinstance(item.get("content"), str)
+        }
+
+        context_contents = [
+            item.get("content", "")
+            for item in record.get("retrieved_context", [])
+            if isinstance(item, dict)
+            and isinstance(item.get("content"), str)
+        ]
+
+        for requirement in requirements:
+            requirement_id = requirement.get("id")
+            requirement_valid = True
+
+            for channel in ("positive", "negative"):
+                stats = channel_stats[channel]
+                ids = requirement.get(f"{channel}_candidate_ids")
+                quotes = requirement.get(f"{channel}_evidence_quotes")
+
+                issue = None
+
+                if not isinstance(ids, list):
+                    issue = "candidate_ids_not_a_list"
+                elif not isinstance(quotes, list):
+                    issue = "evidence_quotes_not_a_list"
+                elif len(ids) != len(quotes):
+                    issue = "candidate_quote_count_mismatch"
+                elif any(not isinstance(item, str) for item in ids):
+                    issue = "invalid_candidate_id_type"
+                elif len(ids) != len(set(ids)):
+                    issue = "duplicate_candidate_ids"
+
+                if issue is not None:
+                    requirement_valid = False
+                    if isinstance(quotes, list):
+                        stats["quotes"] += len(quotes)
+                    stats["invalid"].append({
+                        "case_id": record["id"],
+                        "requirement_id": requirement_id,
+                        "issue": issue,
+                        "candidate_ids": ids,
+                        "evidence_quotes": quotes,
+                    })
+                    continue
+
+                for candidate_id, quote in zip(ids, quotes):
+                    stats["quotes"] += 1
+                    quote_issue = None
+
+                    if candidate_id not in candidate_lookup:
+                        quote_issue = "unknown_candidate_id"
+                    elif not isinstance(quote, str) or not quote.strip():
+                        quote_issue = "empty_or_invalid_quote"
+                    elif quote != candidate_lookup[candidate_id]:
+                        quote_issue = "quote_does_not_match_candidate"
+                    elif not any(
+                        quote in content for content in context_contents
+                    ):
+                        quote_issue = "quote_not_found_in_retrieved_context"
+
+                    if quote_issue is None:
+                        stats["valid"] += 1
+                    else:
+                        requirement_valid = False
+                        stats["invalid"].append({
+                            "case_id": record["id"],
+                            "requirement_id": requirement_id,
+                            "issue": quote_issue,
+                            "candidate_id": candidate_id,
+                            "evidence_quote": quote,
+                        })
+
+            if not requirement_valid:
+                invalid_requirements.append({
+                    "case_id": record["id"],
+                    "requirement_id": requirement_id,
+                })
+
+    total_quotes = sum(
+        stats["quotes"] for stats in channel_stats.values()
+    )
+    total_valid = sum(
+        stats["valid"] for stats in channel_stats.values()
+    )
+
+    return {
+        "requirements_checked": requirements_checked,
+        "requirements_with_integrity_errors": len(invalid_requirements),
+        "total_quotes": total_quotes,
+        "valid_exact_quotes": total_valid,
+        "invalid_quotes": total_quotes - total_valid,
+        "quote_validity": (
+            round(total_valid / total_quotes, 4)
+            if total_quotes else None
+        ),
+        "candidate_sources": candidate_sources,
+        "positive_evidence": {
+            "quotes": channel_stats["positive"]["quotes"],
+            "valid": channel_stats["positive"]["valid"],
+            "invalid": channel_stats["positive"]["invalid"],
+        },
+        "negative_evidence": {
+            "quotes": channel_stats["negative"]["quotes"],
+            "valid": channel_stats["negative"]["valid"],
+            "invalid": channel_stats["negative"]["invalid"],
+        },
+        "invalid_requirements": invalid_requirements,
+        "limitation": (
+            "This audit verifies candidate ID mapping and exact source "
+            "quotation integrity. It does not establish semantic relevance, "
+            "entailment, or classification correctness."
+        ),
+    }
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -482,7 +633,10 @@ def main():
             record["predicted_verdict"] = result.get("verdict")
             record["reason"] = result.get("reason")
             record["requirements"] = result.get("requirements", [])
-            if args.architecture == "two_stage_candidate":
+            if args.architecture in {
+                "two_stage_candidate",
+                "two_pass_selective",
+            }:
                 record["candidates"] = result.get("candidates", [])
 
             if record["predicted_verdict"] not in LABELS:
@@ -518,7 +672,7 @@ def main():
 
     report = {
         "metadata": {
-            "experiment": "Morrow Market independent generalization",
+            "experiment": "Morrow Market exploratory benchmark evaluation",
             "architecture": args.architecture,
             "model": args.model,
             "temperature": args.temperature,
@@ -545,7 +699,11 @@ def main():
             ),
         },
         "metrics": calculate_metrics(records),
-        "quote_audit": audit_quotes(records),
+        "quote_audit": (
+            audit_selective_evidence(records)
+            if args.architecture == "two_pass_selective"
+            else audit_quotes(records)
+        ),
         "cases": records,
     }
 
