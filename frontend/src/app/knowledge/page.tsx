@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Chip } from "@/components/Chip";
+import { searchDocuments } from "@/lib/api";
+import type { SearchResult } from "@/lib/api";
 
 interface DocumentRecord {
   filename: string;
@@ -21,6 +23,10 @@ interface Inventory {
 export default function Knowledge() {
   const [inventory, setInventory] = useState<Inventory | null>(null);
   const [query, setQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -93,9 +99,30 @@ export default function Knowledge() {
     );
   }, [inventory, query]);
 
+  async function runSearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const q = searchQuery.trim();
+    if (!q || searching) return;
+
+    setSearching(true);
+    setSearchError("");
+    setResults([]);
+
+    try {
+      const response = await searchDocuments(q, 5);
+      setResults(response.results);
+    } catch (err) {
+      setSearchError(
+        err instanceof Error ? err.message : "Unable to search the documents.",
+      );
+    } finally {
+      setSearching(false);
+    }
+  }
+
   function formatDate(value: string | null) {
     if (!value) return "—";
-
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "—";
 
@@ -110,8 +137,72 @@ export default function Knowledge() {
     <>
       <h1>Knowledge base</h1>
       <p className="sub">
-        Indexed documents and the chunks available to the retrieval system.
+        Search indexed documents using semantic retrieval and inspect the
+        passages returned by the vector database.
       </p>
+
+      <div className="card pad">
+        <h3>Semantic document search</h3>
+        <p className="mute">
+          Search by meaning rather than exact filename or keyword. Results are
+          retrieved passages, not AI-generated answers.
+        </p>
+
+        <form className="tools" onSubmit={runSearch}>
+          <input
+            aria-label="Semantic search query"
+            placeholder="e.g. How long does shipping take outside Dhaka?"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            maxLength={500}
+          />
+          <button className="pri" type="submit" disabled={searching || !searchQuery.trim()}>
+            {searching ? "Searching…" : "Search documents"}
+          </button>
+        </form>
+
+        {searchError && (
+          <div role="alert">
+            <Chip tone="bad">Search unavailable</Chip>
+            <p>{searchError}</p>
+          </div>
+        )}
+
+        {searching && (
+          <p className="mute" role="status">Retrieving relevant passages…</p>
+        )}
+
+        {!searching && results.length > 0 && (
+          <div>
+            <p className="mute">
+              Retrieved {results.length} matching passages for:{" "}
+              <b>{searchQuery.trim()}</b>
+            </p>
+
+            {results.map((result, index) => (
+              <div className="card pad" key={`${result.source}-${result.chunk_index}`}>
+                <div className="row">
+                  <b>{result.source}</b>
+                  <Chip tone="ok">
+                    Similarity: {(result.score * 100).toFixed(1)}%
+                  </Chip>
+                </div>
+                <p className="mute">
+                  {result.section || "Unlabelled section"} · Chunk{" "}
+                  {result.chunk_index} · Rank {index + 1}
+                </p>
+                <p style={{ whiteSpace: "pre-wrap" }}>{result.content}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {!searching && !searchError && searchQuery.trim() && results.length === 0 && (
+          <p className="mute">
+            No passages were returned. Try a different query.
+          </p>
+        )}
+      </div>
 
       <div className="strip">
         <div>
@@ -126,8 +217,8 @@ export default function Knowledge() {
 
       <div className="tools">
         <input
-          aria-label="Search documents"
-          placeholder="Search filename, type, or embedding model"
+          aria-label="Filter documents"
+          placeholder="Filter filename, type, or embedding model"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -143,10 +234,7 @@ export default function Knowledge() {
         <div className="card pad" role="alert">
           <Chip tone="bad">Inventory unavailable</Chip>
           <p>{error}</p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-          >
+          <button type="button" onClick={() => window.location.reload()}>
             Retry
           </button>
         </div>
