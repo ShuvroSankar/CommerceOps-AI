@@ -140,7 +140,8 @@ def test_chat_database_error_returns_503(monkeypatch, client):
     )
 
     assert response.status_code == 503
-    assert "Chat request failed" in response.json()["detail"]
+    assert response.json()["detail"] == "Chat service is currently unavailable."
+    assert "Database unavailable" not in response.json()["detail"]
 
 
 def test_chat_llm_error_returns_503(monkeypatch, client):
@@ -162,7 +163,8 @@ def test_chat_llm_error_returns_503(monkeypatch, client):
     )
 
     assert response.status_code == 503
-    assert "Language model unavailable" in response.json()["detail"]
+    assert response.json()["detail"] == "Language model is currently unavailable."
+    assert "Ollama unavailable" not in response.json()["detail"]
 
 
 def test_chat_evidence_assessment_error_returns_503(
@@ -187,4 +189,5 @@ def test_chat_evidence_assessment_error_returns_503(
     )
 
     assert response.status_code == 503
-    assert "Chat request failed" in response.json()["detail"]
+    assert response.json()["detail"] == "Chat service is currently unavailable."
+    assert "Invalid assessment" not in response.json()["detail"]

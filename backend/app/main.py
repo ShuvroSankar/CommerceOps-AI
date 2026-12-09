@@ -1,5 +1,6 @@
 
 import os
+import logging
 
 import psycopg
 from pydantic import BaseModel, Field
@@ -9,6 +10,8 @@ from app.embeddings.model import embed_query
 from app.rag.pipeline import generate_answer
 from app.llm.ollama import LLMProviderError
 from app.retrieval.search import search_chunks
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="CommerceOps AI",
@@ -70,10 +73,52 @@ def database_health():
 
     except HTTPException:
         raise
-    except Exception as error:
+    except Exception:
+        logger.exception("Database health check failed")
         raise HTTPException(
             status_code=503,
-            detail=f"Database connection failed: {str(error)}",
+            detail="Database connection is currently unavailable.",
+        )
+
+
+@app.get("/documents")
+def list_documents():
+    try:
+        with psycopg.connect(DATABASE_URL) as connection:
+            rows = connection.execute("""
+                SELECT
+                    d.filename,
+                    d.content_type,
+                    COUNT(dc.id) AS chunk_count,
+                    d.created_at,
+                    d.metadata ->> 'embedding_model' AS embedding_model
+                FROM documents AS d
+                LEFT JOIN document_chunks AS dc
+                    ON dc.document_id = d.id
+                GROUP BY d.id
+                ORDER BY d.filename;
+            """).fetchall()
+
+        return {
+            "total_documents": len(rows),
+            "total_chunks": sum(row[2] for row in rows),
+            "documents": [
+                {
+                    "filename": row[0],
+                    "content_type": row[1],
+                    "chunk_count": row[2],
+                    "created_at": row[3].isoformat() if row[3] else None,
+                    "embedding_model": row[4],
+                    "status": "indexed",
+                }
+                for row in rows
+            ],
+        }
+    except Exception:
+        logger.exception("Document inventory request failed")
+        raise HTTPException(
+            status_code=503,
+            detail="Document inventory is currently unavailable.",
         )
 
 
@@ -88,10 +133,11 @@ def search(
         with psycopg.connect(DATABASE_URL) as connection:
             results = search_chunks(connection, query_vector, k)
 
-    except Exception as error:
+    except Exception:
+        logger.exception("Search request failed")
         raise HTTPException(
             status_code=503,
-            detail=f"Search failed: {str(error)}",
+            detail="Search is currently unavailable.",
         )
 
     return {
@@ -116,15 +162,17 @@ def chat(request: ChatRequest):
             **result,
         }
 
-    except LLMProviderError as error:
+    except LLMProviderError:
+        logger.exception("Language model request failed")
         raise HTTPException(
             status_code=503,
-            detail=f"Language model unavailable: {str(error)}",
+            detail="Language model is currently unavailable.",
         )
 
-    except Exception as error:
+    except Exception:
+        logger.exception("Chat request failed")
         raise HTTPException(
             status_code=503,
-            detail=f"Chat request failed: {str(error)}",
+            detail="Chat service is currently unavailable.",
         )
 
