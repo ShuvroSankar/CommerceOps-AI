@@ -426,6 +426,12 @@ def test_evidence_relationship_rejects_invalid_responses(response):
         validate_evidence_relationship(response)
 
 
+def test_evidence_relationship_normalizes_qualified_to_qualifies():
+    assert validate_evidence_relationship(
+        {"relationship": "qualified"}
+    ) == "qualifies"
+
+
 def test_g020_timing_restriction_can_be_classified_as_compatible():
     positive = [
         "- A promotional code must be entered at checkout before the order is placed."

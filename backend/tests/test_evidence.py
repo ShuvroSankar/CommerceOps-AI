@@ -1,11 +1,12 @@
-
 import json
 
 import pytest
 
 from app.rag.evidence import (
     EvidenceAssessmentError,
+    REQUIREMENT_EXTRACTION_PROMPT,
     assess_evidence,
+    extract_requirements,
 )
 
 
@@ -72,6 +73,46 @@ def make_provider(requirements, assessments):
         verification(assessments),
     ])
 
+@pytest.mark.parametrize(
+    ("question", "expected_requirement"),
+    [
+        (
+            "When does the warranty begin?",
+            "The event or date on which the warranty begins",
+        ),
+        (
+            "How long is the warranty?",
+            "The duration of the warranty",
+        ),
+        (
+            "Is accidental damage covered?",
+            "Whether accidental damage is covered",
+        ),
+        (
+            "Does the warranty begin at purchase?",
+            "Whether the warranty begins at purchase",
+        ),
+    ],
+)
+def test_requirement_extraction_preserves_question_intent(
+    question,
+    expected_requirement,
+):
+    provider = FakeProvider([
+        extraction([
+            extracted_requirement("R1", expected_requirement),
+        ]),
+    ])
+
+    result = extract_requirements(question, provider)
+
+    assert result == [
+        extracted_requirement("R1", expected_requirement)
+    ]
+    assert len(provider.calls) == 1
+    assert provider.calls[0]["response_format"] == "json"
+    assert provider.calls[0]["user_prompt"].find(question) >= 0
+    assert provider.calls[0]["system_prompt"] == REQUIREMENT_EXTRACTION_PROMPT
 
 def test_all_supported_requirements_produce_sufficient_verdict():
     provider = make_provider(
