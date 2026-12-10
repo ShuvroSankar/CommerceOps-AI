@@ -12,7 +12,7 @@ The current implementation focuses on document ingestion, semantic and keyword r
 - **Full-text Search:** PostgreSQL Full-Text Search
 - **LLM:** Ollama (`qwen2.5:3b`)
 - **Infrastructure:** Docker, Docker Compose
-- **Frontend:** Next.js (planned)
+- **Frontend:** Next.js, React, TypeScript
 
 ## Development Status
 
@@ -180,6 +180,50 @@ docker compose exec api python -m app.evaluation.evaluate_answer_quality
 This is a small, curated benchmark, not a measure of general reliability on unseen questions. The answer generator and LLM judge both currently use `qwen2.5:3b`, so the evaluation is not independent. Potentially forbidden claims are recorded as manual-review candidates, not automatically confirmed. Judge-reported unsupported claims also require review.
 
 Outcome accuracy measures whether the pipeline selected the expected answer, qualified-answer, or abstention outcome; it does not independently measure the factual accuracy of every generated answer.
+### Milestone 8 — Source Attribution Safeguards and Exploratory Generalization Evaluation
+
+- [x] Validate evidence-assessment structure before answer generation
+- [x] Require exact evidence quotes for supported and partially supported requirements
+- [x] Reject unsupported requirements that contain an evidence quote
+- [x] Attribute returned sources only to retrieved chunks containing validated evidence quotes
+- [x] Abstain when evidence cannot be attributed to retrieved sources
+- [x] Add regression tests for malformed assessments and duplicate matching evidence
+- [x] Verify the backend test suite after integration
+
+**Implementation verification**
+
+- Commit: `a38390e` — `Add evidence-backed source attribution safeguards`
+- Automated backend tests: 159 passed
+- Changed implementation files: `backend/app/rag/pipeline.py` and `backend/tests/test_rag_pipeline.py`
+
+The safeguard filters returned source metadata using exact quote matches against retrieved chunks. It does not independently prove that a quote semantically supports a claim; that judgment still depends on the evidence assessor. The answer generator continues to receive the retrieved context, while returned source metadata is restricted to matching evidence.
+
+**Exploratory generalization evaluation**
+
+A frozen 60-question Morrow Market benchmark was used to compare evidence-assessment architectures. It contains 20 supported, 20 partially supported, and 20 unsupported questions, using the same frozen retrieval results for the compared experiments. The two-pass selective assessor underwent multiple prompt and label iterations against this same 60-case benchmark. These results are tuned exploratory results, not independent validation.
+
+| Metric | Two-stage | Two-pass selective (exploratory) |
+|---|---:|---:|
+| Evaluation coverage | 78.33% | 100% |
+| All-case accuracy | 70.00% | 86.67% |
+| False acceptance / 40 non-sufficient cases | 7.50% | 0% |
+| Unsupported false acceptance / 20 | 0% | 0% |
+| False rejection / 20 supported cases | 10.00% | 25.00% |
+| Exact quote integrity | 100% | 100% |
+| Mean latency | 4.29 s | 8.37 s |
+
+The two-stage assessment produced valid results for 47 of 60 cases; 13 cases (21.7%) produced assessment errors. In the production-integrated pipeline, assessment failures are converted into abstentions. Retry behavior has not been evaluated; the fixed temperature and seed do not establish whether retries would reproduce the same failures.
+
+The two-stage architecture remains the production-integrated approach. The two-pass selective result is exploratory: despite its higher measured accuracy and zero false acceptance in this benchmark, its false-rejection rate was higher. Its dedicated offline integrity audit checked 80 requirements and 240 quotes, finding zero integrity errors and 100% exact quote validity. This verifies candidate ID mapping and exact source quotation integrity, not semantic relevance, entailment, or classification correctness.
+
+**Evaluation limitations**
+
+These architecture results evaluate evidence assessment against frozen retrieved context; they are not an end-to-end evaluation of the complete `generate_answer` pipeline or the source-attribution change in commit `a38390e`. The existing 12-question answer-quality report predates that commit and must not be treated as validation of the new safeguard.
+
+The benchmark is limited in size and domain. Its results do not establish production reliability on unseen customer questions. No additional LLM experiments are included in this milestone.
+
+---
+
 ## API Endpoints
 
 | Method | Endpoint | Description |
@@ -265,6 +309,6 @@ New database initialization also includes the full-text search column and GIN in
 - Improve evidence assessment robustness on unseen questions
 - Evaluate retrieval and evidence assessment together on a larger benchmark
 - Document ingestion API
-- Next.js frontend and operations dashboard
+- Prepare the controlled public demo and document deployment requirements
 - Business analytics and reporting
 - Additional operational intelligence features
