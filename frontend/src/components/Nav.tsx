@@ -12,7 +12,6 @@ export function Nav() {
       {LINKS.map(([href, label]) => (
         <Link key={href} href={href} className={path === href ? "on" : ""}>{label}</Link>
       ))}
-      <div className="note">Sample data unless NEXT_PUBLIC_USE_MOCK=0.</div>
     </nav>
   );
 }

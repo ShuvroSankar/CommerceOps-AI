@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-
-const BACKEND_URL = process.env.BACKEND_URL ?? String.fromCharCode(104,116,116,112,58,47,47,49,50,55,46,48,46,48,46,49,58,56,48,48,48);
+import { getBackendUrl } from "@/lib/backend";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -36,8 +35,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid retrieval limit." }, { status: 400 });
   }
 
+  const backendUrl = getBackendUrl();
+
   try {
-    const upstream = await fetch(`${BACKEND_URL.replace(/\/$/, "")}/chat`, {
+    const upstream = await fetch(`${backendUrl}/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question, k: requestedK }),

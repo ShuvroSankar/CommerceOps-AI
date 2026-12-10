@@ -87,7 +87,7 @@ export default function Chat() {
       setMsgs((m) => [...m.slice(0, -1), { kind: "result", result }]);
     } catch (e) {
       const text = e instanceof Error ? e.message : "Something went wrong.";
-      setMsgs((m) => [...m.slice(0, -1), { kind: "error", text: `${text} Check that the API is running on port 8000.` }]);
+      setMsgs((m) => [...m.slice(0, -1), { kind: "error", text: `${text} Check that the backend service is available.` }]);
     } finally {
       setBusy(false);
     }
