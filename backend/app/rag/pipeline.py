@@ -1,12 +1,17 @@
 
+import logging
 import os
 
 from app.embeddings.model import embed_query
 from app.llm.ollama import OllamaProvider
-from app.rag.evidence import assess_evidence
+from app.rag.evidence import EvidenceAssessmentError, assess_evidence
 from app.rag.prompt import SYSTEM_PROMPT, build_user_prompt
 from app.retrieval.search import search_chunks
 
+logger = logging.getLogger(__name__)
+
+# One initial attempt plus exactly one retry.
+MAX_ASSESSMENT_ATTEMPTS = 2
 
 INSUFFICIENT_EVIDENCE = (
     "I couldn't find enough information in the available documents "
@@ -27,7 +32,30 @@ Additional rules for partially supported questions:
 - Do not present a partial answer as a complete answer.
 - Be clear about the limits of the available documentation.
 """
+def _assess_with_retry(question, results, provider):
+    """Run the evidence assessor, retrying once on a validation failure.
 
+    Returns (assessment, attempts). The assessment is None when every
+    attempt failed validation. Provider errors (timeouts, connection
+    failures) are not retried and propagate to the caller.
+    """
+    for attempt in range(1, MAX_ASSESSMENT_ATTEMPTS + 1):
+        try:
+            assessment = assess_evidence(
+                question=question,
+                results=results,
+                provider=provider,
+            )
+            return assessment, attempt
+        except EvidenceAssessmentError as error:
+            logger.warning(
+                "Evidence assessment attempt %d/%d failed: %s",
+                attempt,
+                MAX_ASSESSMENT_ATTEMPTS,
+                error,
+            )
+
+    return None, MAX_ASSESSMENT_ATTEMPTS
 
 def generate_answer(
     connection,
@@ -45,7 +73,7 @@ def generate_answer(
     context and evidence-assessment information for benchmark evaluation.
     """
 
-    def build_result(answer, sources, results, verdict):
+    def build_result(answer, sources, results, verdict, attempts=0):
         response = {
             "answer": answer,
             "sources": sources,
@@ -54,6 +82,7 @@ def generate_answer(
         if include_evaluation_trace:
             response["evaluation_trace"] = {
                 "evidence_verdict": verdict,
+                "assessment_attempts": attempts,
                 "retrieved_context": [
                     {
                         "source": result["source"],
@@ -90,21 +119,29 @@ def generate_answer(
         )
 
     # Assess the complete retrieved context before generating an answer.
-    assessment = assess_evidence(
-        question=question,
-        results=results,
-        provider=evidence_provider,
+    assessment, attempts = _assess_with_retry(
+        question, results, evidence_provider
     )
+
+    # Assessment failed validation twice: abstain, never guess.
+    if assessment is None:
+        return build_result(
+            INSUFFICIENT_EVIDENCE,
+            [],
+            results,
+            "assessment_error",
+            attempts,
+        )
 
     verdict = assessment["verdict"]
 
-    # Do not generate an answer when the evidence is insufficient.
     if verdict == "insufficient":
         return build_result(
             INSUFFICIENT_EVIDENCE,
             [],
             results,
             verdict,
+            attempts,
         )
 
     user_prompt = build_user_prompt(question, results)
@@ -145,5 +182,6 @@ def generate_answer(
         sources,
         results,
         verdict,
+        attempts,
     )
 

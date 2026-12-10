@@ -171,3 +171,47 @@ def test_evaluate_requires_database_url(monkeypatch):
 
     with pytest.raises(RuntimeError, match="DATABASE_URL"):
         runner.evaluate([sample_case()])
+def test_assessment_error_is_recorded_as_pipeline_error(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://fake")
+    monkeypatch.setattr(
+        runner.psycopg,
+        "connect",
+        lambda url: FakeConnection(),
+    )
+
+    judge_calls = []
+
+    monkeypatch.setattr(
+        runner,
+        "generate_answer",
+        lambda **kwargs: {
+            "answer": "I couldn't find enough information to answer that.",
+            "sources": [],
+            "evaluation_trace": {
+                "evidence_verdict": "assessment_error",
+                "assessment_attempts": 2,
+                "retrieved_context": [],
+            },
+        },
+    )
+
+    def fake_judge(**kwargs):
+        judge_calls.append(kwargs)
+        pytest.fail("Judge must not run after an assessment error.")
+
+    monkeypatch.setattr(runner, "judge_answer", fake_judge)
+
+    report = runner.evaluate([sample_case()], k=5)
+
+    case = report["cases"][0]
+
+    assert case["predicted_outcome"] is None
+    assert case["evidence_verdict"] is None
+    assert case["pipeline_error"] == (
+        "Unexpected evidence verdict: assessment_error"
+    )
+    assert case["judgment"] is None
+
+    assert report["summary"]["pipeline_errors"] == 1
+    assert report["summary"]["successfully_evaluated"] == 0
+    assert judge_calls == []

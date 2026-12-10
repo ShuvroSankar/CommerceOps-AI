@@ -188,6 +188,7 @@ def test_evaluation_trace_contains_retrieved_context(
     trace = result["evaluation_trace"]
 
     assert trace["evidence_verdict"] == "sufficient"
+    assert trace["assessment_attempts"] == 1
     assert len(trace["retrieved_context"]) == 2
 
     first_chunk = trace["retrieved_context"][0]
@@ -201,6 +202,98 @@ def test_evaluation_trace_contains_retrieved_context(
 
     assert len(result["sources"]) == 2
 
+QUESTION = "How long does delivery take?"
+
+
+def test_assessment_retries_once_and_then_succeeds(monkeypatch, mock_retrieval):
+    fake_llm = FakeLLM("Delivery takes 3-5 business days.")
+    calls = []
+
+    def flaky_assessment(question, results, provider=None):
+        calls.append(question)
+        if len(calls) == 1:
+            raise EvidenceAssessmentError("Invalid assessment.")
+        return {"verdict": "sufficient", "reason": "Supported."}
+
+    monkeypatch.setattr(pipeline, "assess_evidence", flaky_assessment)
+
+    result = pipeline.generate_answer(
+        connection=None,
+        question=QUESTION,
+        provider=fake_llm,
+        include_evaluation_trace=True,
+    )
+
+    assert len(calls) == 2
+    assert fake_llm.called is True
+    assert result["answer"] == "Delivery takes 3-5 business days."
+    assert len(result["sources"]) == 2
+    assert result["evaluation_trace"]["evidence_verdict"] == "sufficient"
+    assert result["evaluation_trace"]["assessment_attempts"] == 2
+
+
+def test_assessment_failure_after_retry_abstains(monkeypatch, mock_retrieval):
+    fake_llm = FakeLLM()
+    calls = []
+
+    def broken_assessment(question, results, provider=None):
+        calls.append(question)
+        raise EvidenceAssessmentError("Invalid assessment.")
+
+    monkeypatch.setattr(pipeline, "assess_evidence", broken_assessment)
+
+    result = pipeline.generate_answer(
+        connection=None,
+        question=QUESTION,
+        provider=fake_llm,
+        include_evaluation_trace=True,
+    )
+
+    assert len(calls) == 2
+    assert fake_llm.called is False
+    assert result["answer"] == pipeline.INSUFFICIENT_EVIDENCE
+    assert result["sources"] == []
+
+    trace = result["evaluation_trace"]
+    assert trace["evidence_verdict"] == "assessment_error"
+    assert trace["assessment_attempts"] == 2
+    assert len(trace["retrieved_context"]) == 2
+
+
+def test_assessment_failure_is_hidden_without_trace(monkeypatch, mock_retrieval):
+    def broken_assessment(question, results, provider=None):
+        raise EvidenceAssessmentError("Invalid assessment.")
+
+    monkeypatch.setattr(pipeline, "assess_evidence", broken_assessment)
+
+    result = pipeline.generate_answer(
+        connection=None,
+        question=QUESTION,
+        provider=FakeLLM(),
+    )
+
+    assert set(result) == {"answer", "sources"}
+
+
+def test_provider_error_is_not_retried(monkeypatch, mock_retrieval):
+    from app.llm.ollama import LLMProviderError
+
+    calls = []
+
+    def unavailable(question, results, provider=None):
+        calls.append(question)
+        raise LLMProviderError("Ollama unavailable")
+
+    monkeypatch.setattr(pipeline, "assess_evidence", unavailable)
+
+    with pytest.raises(LLMProviderError):
+        pipeline.generate_answer(
+            connection=None,
+            question=QUESTION,
+            provider=FakeLLM(),
+        )
+
+    assert len(calls) == 1
 
 def test_insufficient_evidence_trace_preserves_context(
     monkeypatch,
@@ -379,36 +472,6 @@ def test_evidence_provider_is_passed_separately(
     assert received_providers == [evidence_provider]
     assert answer_provider.called is True
 
-
-def test_assessment_error_propagates(
-    monkeypatch,
-    mock_retrieval,
-):
-
-    fake_llm = FakeLLM()
-
-    def broken_assessment(question, results, provider=None):
-        raise EvidenceAssessmentError(
-            "Invalid assessment."
-        )
-
-    monkeypatch.setattr(
-        pipeline,
-        "assess_evidence",
-        broken_assessment,
-    )
-
-    with pytest.raises(
-        EvidenceAssessmentError,
-        match="Invalid assessment",
-    ):
-        pipeline.generate_answer(
-            connection=None,
-            question="How long does delivery take?",
-            provider=fake_llm,
-        )
-
-    assert fake_llm.called is False
 
 
 def test_answer_generation_error_propagates(

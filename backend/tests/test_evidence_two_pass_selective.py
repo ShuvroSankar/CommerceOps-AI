@@ -690,6 +690,84 @@ def test_positive_coverage_returns_none_without_calling_provider():
     assert provider.calls == []
 
 
+def test_g040_irrelevant_contact_context_cannot_rescue_empty_positive_selection():
+    requirements = [
+        {
+            "id": "R1",
+            "requirement": "The telephone hotline number for customer support.",
+        }
+    ]
+
+    candidates = [
+        candidate(
+            "C007",
+            "- Customers can also email support@morrow.example.",
+        ),
+        candidate(
+            "C018",
+            "- The delivery partner may contact the customer "
+            "to confirm the delivery address.",
+        ),
+    ]
+
+    selected = validate_positive_selection(
+        {
+            "assessments": [
+                {"id": "R1", "candidate_ids": []},
+            ]
+        },
+        requirements,
+        candidates,
+    )
+
+    provider = FakeCoverageProvider({"coverage": "complete"})
+
+    coverage = classify_positive_coverage(
+        question="What is the customer-support telephone hotline number?",
+        requirement=requirements[0]["requirement"],
+        evidence_quotes=selected["R1"]["evidence_quotes"],
+        source_context=[
+            {
+                "source": "customer_faq.txt",
+                "section": "Contact",
+                "content": "\n".join(
+                    item["content"] for item in candidates
+                ),
+            }
+        ],
+        provider=provider,
+    )
+
+    assert coverage == "none"
+    assert provider.calls == []
+
+    positive = {
+        "R1": {
+            "classification": coverage,
+            "candidate_ids": selected["R1"]["candidate_ids"],
+            "evidence_quotes": selected["R1"]["evidence_quotes"],
+        }
+    }
+
+    negative = {
+        "R1": {
+            "classification": "none",
+            "candidate_ids": [],
+            "evidence_quotes": [],
+        }
+    }
+
+    result = reconcile_selective_evidence(
+        requirements,
+        positive,
+        negative,
+        {},
+    )
+
+    assert result[0]["status"] == "unsupported"
+    assert result[0]["positive_evidence_quotes"] == []
+
+
 def test_reconciliation_defaults_to_partial_when_relationship_is_missing():
     requirements, positive, negative, relationships = reconciliation_fixture(
         relationship=None,
