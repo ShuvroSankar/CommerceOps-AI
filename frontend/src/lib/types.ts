@@ -9,6 +9,7 @@ export interface Requirement {
 export interface SourceRef { file: string; section?: string | null; score?: number }
 
 export interface ChatResult {
+  origin: "mock" | "live";
   question: string;
   verdict: Verdict;       // "unrated" until the API returns the assessor verdict
   answer: string;

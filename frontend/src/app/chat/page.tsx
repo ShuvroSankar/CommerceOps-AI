@@ -19,11 +19,17 @@ function QuoteBlock({ label, quote, neg }: { label: string; quote: Quote; neg?: 
 }
 
 function Answer({ r }: { r: ChatResult }) {
+  const liveHasSources = r.origin === "live" && r.sources.length > 0;
+  const insufficient =
+    r.origin === "live" ? r.sources.length === 0 : r.verdict === "insufficient";
   const v = VERDICT[r.verdict];
+  const label = liveHasSources ? "Answer with sources" : v.label;
+  const tone = liveHasSources ? "mute" : v.tone;
+
   return (
-    <div className={`a ${v.tone}`}>
-      <Chip tone={v.tone}>{v.label}</Chip>
-      {r.verdict === "insufficient" ? (
+    <div className={`a ${tone}`}>
+      <Chip tone={tone}>{label}</Chip>
+      {insufficient ? (
         <p>I couldn’t find enough information in the available documents to answer that question reliably.</p>
       ) : (
         <>
@@ -39,19 +45,27 @@ function Answer({ r }: { r: ChatResult }) {
     </div>
   );
 }
-
 function Evidence({ r }: { r: ChatResult | null }) {
   if (!r) return <p className="mute">Ask a question to see the exact text behind the answer.</p>;
-  if (r.requirements.length === 0 && r.sources.length > 0) {
+
+  if (r.origin === "live") {
+    if (r.sources.length === 0) {
+      return <p className="mute">No supporting source references were returned. The available documents did not establish a reliable answer.</p>;
+    }
+
     return (
       <>
-        <p className="mute">Retrieved sources. Exact quotes appear once the API returns requirement evidence.</p>
+        <p className="mute">Retrieved source references. Requirement-level evidence assessments are not included in the live API response.</p>
         {r.sources.map((s, i) => (
-          <div className="row" key={i}><span>{s.file}{s.section ? `, ${s.section}` : ""}</span><span className="mute num">{s.score?.toFixed(2)}</span></div>
+          <div className="row" key={i}>
+            <span>{s.file}{s.section ? `, ${s.section}` : ""}</span>
+            <span className="mute num">{s.score?.toFixed(2)}</span>
+          </div>
         ))}
       </>
     );
   }
+
   return (
     <>
       {r.requirements.map((q) => (
@@ -68,7 +82,6 @@ function Evidence({ r }: { r: ChatResult | null }) {
     </>
   );
 }
-
 export default function Chat() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [current, setCurrent] = useState<ChatResult | null>(null);

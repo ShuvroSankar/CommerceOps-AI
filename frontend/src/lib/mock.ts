@@ -1,11 +1,11 @@
 import type { ChatResult, DocRow, Verdict } from "./types";
 
 export const MOCK_RESULTS: ChatResult[] = [
-  { question: "How long does delivery take outside Dhaka?", verdict: "sufficient",
+  { origin: "mock", question: "How long does delivery take outside Dhaka?", verdict: "sufficient",
     answer: "Delivery outside Dhaka takes 3–5 business days after dispatch.", missing: [], sources: [],
     requirements: [{ text: "Delivery duration outside Dhaka", status: "supported",
       supporting: { file: "delivery-policy.txt", section: "3. Delivery Times", text: "Orders to areas outside Dhaka are delivered within 3–5 business days of dispatch." } }] },
-  { question: "Is accidental damage covered by the warranty?", verdict: "partial",
+  { origin: "mock", question: "Is accidental damage covered by the warranty?", verdict: "partial",
     answer: "Electronics carry a 12-month limited warranty from the date of purchase.",
     missing: ["Whether accidental damage is covered"], sources: [],
     requirements: [
@@ -13,13 +13,13 @@ export const MOCK_RESULTS: ChatResult[] = [
         supporting: { file: "warranty-policy.txt", section: "1. Coverage Period", text: "All electronics carry a 12-month limited warranty from the date of purchase." } },
       { text: "Whether accidental damage is covered", status: "partial",
         limiting: { file: "warranty-policy.txt", section: "2. Exclusions", text: "Damage caused by misuse or unauthorized repair is excluded." } }] },
-  { question: "What is the customer support phone number?", verdict: "insufficient", answer: "", missing: [], sources: [],
+  { origin: "mock", question: "What is the customer support phone number?", verdict: "insufficient", answer: "", missing: [], sources: [],
     requirements: [{ text: "The telephone number for customer support", status: "unsupported",
       note: "The retrieved text lists an email address and support hours, but no telephone number." }] },
 ];
 
 export const UNKNOWN_RESULT = (question: string): ChatResult => ({
-  question, verdict: "insufficient", answer: "", missing: [], sources: [],
+  origin: "mock", question, verdict: "insufficient", answer: "", missing: [], sources: [],
   requirements: [{ text: "The information requested in the question", status: "unsupported", note: "No text in the sample documents addresses this." }],
 });
 

@@ -1,4 +1,5 @@
 import { METRICS } from "@/lib/mock";
+import { getBackendHeaders } from "@/lib/backend";
 
 type Health = {
   status?: string;
@@ -14,7 +15,7 @@ async function getHealth(path: string): Promise<Health | null> {
   try {
     const response = await fetch(
       `${base.replace(/\/$/, "")}${path}`,
-      { cache: "no-store", signal: AbortSignal.timeout(5000) },
+      { cache: "no-store", headers: getBackendHeaders(), signal: AbortSignal.timeout(5000) },
     );
 
     if (!response.ok) return null;

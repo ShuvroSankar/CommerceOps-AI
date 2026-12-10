@@ -50,6 +50,7 @@ export async function askQuestion(question: string): Promise<ChatResult> {
     data.verdict ?? (sources.length ? "unrated" : "insufficient");
 
   return {
+    origin: "live",
     question,
     verdict,
     answer: data.answer,
