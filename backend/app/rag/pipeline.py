@@ -32,6 +32,58 @@ Additional rules for partially supported questions:
 - Do not present a partial answer as a complete answer.
 - Be clear about the limits of the available documentation.
 """
+def _select_evidence_sources(results, assessment):
+    """Return only chunks containing validated evidence quotes."""
+    if not isinstance(assessment, dict):
+        raise EvidenceAssessmentError("Assessment must be an object.")
+
+    requirements = assessment.get("requirements")
+    if not isinstance(requirements, list) or not requirements:
+        raise EvidenceAssessmentError("Missing assessed requirements.")
+
+    quotes = []
+    for item in requirements:
+        if not isinstance(item, dict):
+            raise EvidenceAssessmentError("Invalid assessed requirement.")
+
+        status = item.get("status")
+        quote = item.get("evidence_quote")
+
+        if status == "unsupported":
+            if quote is not None:
+                raise EvidenceAssessmentError(
+                    "Unsupported requirements must not contain quotes."
+                )
+            continue
+
+        if status not in {"supported", "partial", "contradicted"}:
+            raise EvidenceAssessmentError("Invalid requirement status.")
+
+        if not isinstance(quote, str) or not quote.strip():
+            raise EvidenceAssessmentError("Missing evidence quote.")
+
+        quotes.append(quote.strip())
+
+    if not quotes:
+        raise EvidenceAssessmentError("No attributable evidence quotes.")
+
+    sources = []
+    for result in results:
+        content = result.get("content", "")
+        if isinstance(content, str) and any(q in content for q in quotes):
+            sources.append({
+                "source": result["source"],
+                "section": result.get("section"),
+                "chunk_index": result["chunk_index"],
+                "score": result["score"],
+            })
+
+    if not sources:
+        raise EvidenceAssessmentError("No retrieved source matches the quotes.")
+
+    return sources
+
+
 def _assess_with_retry(question, results, provider):
     """Run the evidence assessor, retrying once on a validation failure.
 
@@ -133,7 +185,10 @@ def generate_answer(
             attempts,
         )
 
-    verdict = assessment["verdict"]
+    if not isinstance(assessment, dict):
+        assessment = {}
+
+    verdict = assessment.get("verdict")
 
     if verdict == "insufficient":
         return build_result(
@@ -141,6 +196,28 @@ def generate_answer(
             [],
             results,
             verdict,
+            attempts,
+        )
+
+    if verdict not in {"sufficient", "partial"}:
+        logger.warning("Invalid evidence assessment verdict; abstaining.")
+        return build_result(
+            INSUFFICIENT_EVIDENCE,
+            [],
+            results,
+            "assessment_error",
+            attempts,
+        )
+
+    try:
+        sources = _select_evidence_sources(results, assessment)
+    except EvidenceAssessmentError as error:
+        logger.warning("Evidence source attribution failed: %s", error)
+        return build_result(
+            INSUFFICIENT_EVIDENCE,
+            [],
+            results,
+            "assessment_error",
             attempts,
         )
 
@@ -167,15 +244,6 @@ def generate_answer(
         user_prompt=user_prompt,
     )
 
-    sources = [
-        {
-            "source": result["source"],
-            "section": result.get("section"),
-            "chunk_index": result["chunk_index"],
-            "score": result["score"],
-        }
-        for result in results
-    ]
 
     return build_result(
         answer,

@@ -56,6 +56,23 @@ def mock_retrieval(monkeypatch, sample_results):
     )
 
 
+def supported_assessment(**overrides):
+    assessment = {
+        "verdict": "sufficient",
+        "reason": "The delivery time is explicitly stated.",
+        "requirements": [
+            {
+                "id": "R1",
+                "requirement": "Delivery duration outside Dhaka",
+                "status": "supported",
+                "evidence_quote": "Delivery outside Dhaka takes 3-5 business days.",
+            }
+        ],
+    }
+    assessment.update(overrides)
+    return assessment
+
+
 def test_sufficient_evidence_generates_answer(
     monkeypatch,
     mock_retrieval,
@@ -69,10 +86,7 @@ def test_sufficient_evidence_generates_answer(
     def fake_assessment(question, results, provider=None):
         assessment_calls.append((question, results, provider))
 
-        return {
-            "verdict": "sufficient",
-            "reason": "The delivery time is explicitly stated.",
-        }
+        return supported_assessment()
 
     monkeypatch.setattr(
         pipeline,
@@ -88,7 +102,7 @@ def test_sufficient_evidence_generates_answer(
 
     assert fake_llm.called is True
     assert result["answer"] == "Delivery takes 3-5 business days."
-    assert len(result["sources"]) == 2
+    assert len(result["sources"]) == 1
 
     assert result["sources"][0]["source"] == (
         "policies/shipping_policy.txt"
@@ -116,7 +130,21 @@ def test_partial_evidence_generates_qualified_answer(
         "assess_evidence",
         lambda question, results, provider=None: {
             "verdict": "partial",
-            "reason": "The context mentions delays but gives no duration.",
+            "reason": "Delivery availability is stated, but duration is not.",
+            "requirements": [
+                {
+                    "id": "R1",
+                    "requirement": "Delivery availability",
+                    "status": "supported",
+                    "evidence_quote": "Yes, we deliver outside Dhaka.",
+                },
+                {
+                    "id": "R2",
+                    "requirement": "Severe-weather delivery duration",
+                    "status": "unsupported",
+                    "evidence_quote": None,
+                },
+            ],
         },
     )
 
@@ -129,13 +157,13 @@ def test_partial_evidence_generates_qualified_answer(
     assert fake_llm.called is True
     assert "unspecified" in fake_llm.user_prompt
 
-    assert "no duration" in fake_llm.user_prompt
+    assert "what remains unspecified" in fake_llm.user_prompt
 
     assert fake_llm.system_prompt == (
         pipeline.PARTIAL_SYSTEM_PROMPT
     )
 
-    assert len(result["sources"]) == 2
+    assert len(result["sources"]) == 1
 
 
 def test_evaluation_trace_is_hidden_by_default(
@@ -147,10 +175,7 @@ def test_evaluation_trace_is_hidden_by_default(
     monkeypatch.setattr(
         pipeline,
         "assess_evidence",
-        lambda question, results, provider=None: {
-            "verdict": "sufficient",
-            "reason": "The answer is supported.",
-        },
+        lambda question, results, provider=None: supported_assessment(),
     )
 
     result = pipeline.generate_answer(
@@ -172,10 +197,7 @@ def test_evaluation_trace_contains_retrieved_context(
     monkeypatch.setattr(
         pipeline,
         "assess_evidence",
-        lambda question, results, provider=None: {
-            "verdict": "sufficient",
-            "reason": "The delivery duration is explicitly stated.",
-        },
+        lambda question, results, provider=None: supported_assessment(),
     )
 
     result = pipeline.generate_answer(
@@ -200,7 +222,7 @@ def test_evaluation_trace_contains_retrieved_context(
     assert "3-5 business days" in first_chunk["content"]
     assert first_chunk["score"] == 0.7621
 
-    assert len(result["sources"]) == 2
+    assert len(result["sources"]) == 1
 
 QUESTION = "How long does delivery take?"
 
@@ -213,7 +235,7 @@ def test_assessment_retries_once_and_then_succeeds(monkeypatch, mock_retrieval):
         calls.append(question)
         if len(calls) == 1:
             raise EvidenceAssessmentError("Invalid assessment.")
-        return {"verdict": "sufficient", "reason": "Supported."}
+        return supported_assessment()
 
     monkeypatch.setattr(pipeline, "assess_evidence", flaky_assessment)
 
@@ -227,7 +249,7 @@ def test_assessment_retries_once_and_then_succeeds(monkeypatch, mock_retrieval):
     assert len(calls) == 2
     assert fake_llm.called is True
     assert result["answer"] == "Delivery takes 3-5 business days."
-    assert len(result["sources"]) == 2
+    assert len(result["sources"]) == 1
     assert result["evaluation_trace"]["evidence_verdict"] == "sufficient"
     assert result["evaluation_trace"]["assessment_attempts"] == 2
 
@@ -451,10 +473,7 @@ def test_evidence_provider_is_passed_separately(
     def fake_assessment(question, results, provider=None):
         received_providers.append(provider)
 
-        return {
-            "verdict": "sufficient",
-            "reason": "The answer is supported.",
-        }
+        return supported_assessment()
 
     monkeypatch.setattr(
         pipeline,
@@ -487,10 +506,7 @@ def test_answer_generation_error_propagates(
     monkeypatch.setattr(
         pipeline,
         "assess_evidence",
-        lambda question, results, provider=None: {
-            "verdict": "sufficient",
-            "reason": "The answer is supported.",
-        },
+        lambda question, results, provider=None: supported_assessment(),
     )
 
     with pytest.raises(RuntimeError, match="Mock LLM failure"):
@@ -500,3 +516,60 @@ def test_answer_generation_error_propagates(
             provider=BrokenLLM(),
         )
 
+def test_duplicate_evidence_quotes_keep_all_matching_sources(
+    monkeypatch,
+    mock_retrieval,
+    sample_results,
+):
+    quote = "Delivery outside Dhaka takes 3-5 business days."
+    sample_results[1]["content"] = (
+        "Customer information: " + quote
+    )
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        lambda question, results, provider=None: supported_assessment(),
+    )
+
+    result = pipeline.generate_answer(
+        connection=None,
+        question="How long does delivery take outside Dhaka?",
+        provider=FakeLLM(),
+    )
+
+    assert len(result["sources"]) == 2
+    assert {
+        source["source"] for source in result["sources"]
+    } == {
+        "policies/shipping_policy.txt",
+        "operations/customer_faq.txt",
+    }
+
+
+def test_malformed_assessment_abstains_before_answer_generation(
+    monkeypatch,
+    mock_retrieval,
+):
+    fake_llm = FakeLLM()
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        lambda question, results, provider=None: {
+            "verdict": "sufficient",
+            "reason": "Claims support, but requirements are missing.",
+        },
+    )
+
+    result = pipeline.generate_answer(
+        connection=None,
+        question="How long does delivery take outside Dhaka?",
+        provider=fake_llm,
+        include_evaluation_trace=True,
+    )
+
+    assert fake_llm.called is False
+    assert result["answer"] == pipeline.INSUFFICIENT_EVIDENCE
+    assert result["sources"] == []
+    assert result["evaluation_trace"]["evidence_verdict"] == "assessment_error"
