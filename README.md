@@ -8,11 +8,35 @@ The current implementation focuses on document ingestion, semantic and keyword r
 
 - **Backend:** Python, FastAPI
 - **Database:** PostgreSQL, pgvector
-- **Embeddings:** Sentence Transformers (`all-MiniLM-L6-v2`)
+- **Embeddings:** Configurable Sentence Transformers or ONNX Runtime (`all-MiniLM-L6-v2`, 384 dimensions)
 - **Full-text Search:** PostgreSQL Full-Text Search
 - **LLM:** Ollama (`qwen2.5:3b`)
 - **Infrastructure:** Docker, Docker Compose
 - **Frontend:** Next.js, React, TypeScript
+
+## Embedding Runtime
+
+The application supports two embedding backends, selected with `EMBEDDING_BACKEND`:
+
+- `sentence-transformers` (default): uses Sentence Transformers and is intended for development and reference evaluation.
+- `onnx`: uses ONNX Runtime with the bundled ONNX model and tokenizer for CPU inference without installing PyTorch or Sentence Transformers in the production image.
+
+Both backends produce normalized 384-dimensional embeddings. This dimension must remain consistent with the PostgreSQL `VECTOR(384)` schema. Configure the backend before starting the API process.
+
+The production image sets `EMBEDDING_BACKEND=onnx`, `ONNX_MODEL_PATH=/model/model.onnx`, and `ONNX_TOKENIZER_PATH=/model/tokenizer.json`. The model and tokenizer assets are copied into the image during the build.
+
+### ONNX Parity Verification
+
+The ONNX runtime was compared against Sentence Transformers using 50 benchmark questions:
+
+| Check | Result |
+|---|---:|
+| Tokenizer input parity | 50/50 identical |
+| Minimum embedding cosine similarity | 0.99999994 |
+| Maximum absolute embedding difference | 1.94e-7 |
+| Top-5 retrieval rankings | 50/50 identical |
+
+These results establish parity on this benchmark, not general retrieval accuracy or production reliability on unseen data.
 
 ## Development Status
 
@@ -249,6 +273,7 @@ The `/chat` endpoint accepts a JSON request:
 
 ```bash
 curl -X POST http://localhost:8000/chat \
+  -H "X-API-Key: $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "question": "How long does delivery take outside Dhaka?",
@@ -283,6 +308,35 @@ data/evaluation/retrieval_eval.json
 ```
 
 Generated evaluation reports are written inside the API container under `/data/evaluation/` and are excluded from version control.
+
+## Production ONNX Docker Image
+
+Build the production API image from the repository root:
+
+```bash
+docker build -f backend/Dockerfile.production -t commerceops-api:onnx .
+```
+
+Run the image against an existing PostgreSQL database with the required schema and pgvector extension:
+
+```bash
+docker run -d --name commerceops-production -p 8002:8000 -e DATABASE_URL="$DATABASE_URL" -e API_KEY="$API_KEY" -e ENABLE_CHAT=false commerceops-api:onnx
+```
+
+
+`DATABASE_URL` must point to a reachable PostgreSQL database with the required schema and pgvector extension. Set `API_KEY` to a strong deployment-specific secret. Never commit secrets or bake them into the image.
+
+Chat is disabled in this example. Enable it only after configuring and verifying the Ollama provider and access controls.
+
+The image runs as a non-root user and includes a Docker health check for `/health`. This checks API availability, not database readiness.
+
+Verify the API:
+
+```bash
+curl http://localhost:8002/health
+```
+
+Protected endpoints require `-H "X-API-Key: $API_KEY"`.
 
 ## Database Migration
 
