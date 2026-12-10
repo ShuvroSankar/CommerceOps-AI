@@ -17,3 +17,14 @@ export function getBackendUrl(): string {
 
   return normalizedUrl;
 }
+
+
+export function getBackendHeaders(): Record<string, string> {
+  const apiKey = process.env.API_KEY?.trim();
+
+  if (!apiKey) {
+    throw new Error("API_KEY must be configured for backend requests.");
+  }
+
+  return { "X-API-Key": apiKey };
+}

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getBackendUrl } from "@/lib/backend";
+import { getBackendHeaders, getBackendUrl } from "@/lib/backend";
 
 export async function GET() {
   const backendUrl = getBackendUrl();
@@ -9,6 +9,7 @@ export async function GET() {
       `${backendUrl}/documents`,
       {
         method: "GET",
+        headers: getBackendHeaders(),
         cache: "no-store",
         signal: AbortSignal.timeout(15000),
       },

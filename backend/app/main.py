@@ -1,10 +1,11 @@
 
 import os
+import secrets
 import logging
 
 import psycopg
 from pydantic import BaseModel, Field
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 
 from app.embeddings.model import embed_query
 from app.rag.pipeline import generate_answer
@@ -20,6 +21,30 @@ app = FastAPI(
 )
 
 DATABASE_URL = os.getenv("DATABASE_URL")
+
+
+def require_api_key(x_api_key: str | None = Header(default=None, alias="X-API-Key")):
+    configured_key = os.getenv("API_KEY")
+
+    if not configured_key:
+        raise HTTPException(
+            status_code=503,
+            detail="API authentication is not configured.",
+        )
+
+    if not x_api_key or not secrets.compare_digest(x_api_key.encode('utf-8'), configured_key.encode('utf-8')):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or missing API key.",
+        )
+
+
+def require_chat_enabled():
+    if os.getenv("ENABLE_CHAT", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        raise HTTPException(
+            status_code=403,
+            detail="Chat is disabled.",
+        )
 
 
 class ChatRequest(BaseModel):
@@ -44,7 +69,9 @@ def health():
     }
 
 
-@app.get("/health/db")
+@app.get("/health/db", dependencies=[Depends(require_api_key)])
+
+
 def database_health():
     try:
         with psycopg.connect(DATABASE_URL) as connection:
@@ -81,7 +108,9 @@ def database_health():
         )
 
 
-@app.get("/documents")
+@app.get("/documents", dependencies=[Depends(require_api_key)])
+
+
 def list_documents():
     try:
         with psycopg.connect(DATABASE_URL) as connection:
@@ -122,7 +151,9 @@ def list_documents():
         )
 
 
-@app.get("/search")
+@app.get("/search", dependencies=[Depends(require_api_key)])
+
+
 def search(
     q: str = Query(..., min_length=1, max_length=500),
     k: int = Query(5, ge=1, le=20),
@@ -147,7 +178,7 @@ def search(
     }
 
 
-@app.post("/chat")
+@app.post("/chat", dependencies=[Depends(require_api_key), Depends(require_chat_enabled)])
 def chat(request: ChatRequest):
     try:
         with psycopg.connect(DATABASE_URL) as connection:

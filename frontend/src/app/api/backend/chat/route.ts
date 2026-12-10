@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getBackendUrl } from "@/lib/backend";
+import { getBackendHeaders, getBackendUrl } from "@/lib/backend";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   try {
     const upstream = await fetch(`${backendUrl}/chat`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { ...getBackendHeaders(), "Content-Type": "application/json" },
       body: JSON.stringify({ question, k: requestedK }),
       cache: "no-store",
       signal: AbortSignal.timeout(60000),

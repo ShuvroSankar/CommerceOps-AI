@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getBackendUrl } from "@/lib/backend";
+import { getBackendHeaders, getBackendUrl } from "@/lib/backend";
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -28,6 +28,7 @@ export async function GET(request: Request) {
       `${backendUrl}/search?q=${encodeURIComponent(q)}&k=${k}`,
       {
         method: "GET",
+        headers: getBackendHeaders(),
         cache: "no-store",
         signal: AbortSignal.timeout(30000),
       },

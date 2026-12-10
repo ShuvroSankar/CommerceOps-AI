@@ -8,6 +8,8 @@ services:
     environment:
       DATABASE_URL: postgresql://commerceops:commerceops_dev_password@db:5432/commerceops
       OLLAMA_MODEL: qwen2.5:3b
+      API_KEY: ${API_KEY:-commerceops-local-dev-key-change-before-deploy}
+      ENABLE_CHAT: ${ENABLE_CHAT:-true}
     volumes:
       - ./backend:/app
       - ./data:/data

@@ -8,8 +8,10 @@ from app.rag.evidence import EvidenceAssessmentError
 
 
 @pytest.fixture
-def client():
-    return TestClient(app)
+def client(monkeypatch):
+    monkeypatch.setenv("API_KEY", "test-api-key")
+    monkeypatch.setenv("ENABLE_CHAT", "true")
+    return TestClient(app, headers={"X-API-Key": "test-api-key"})
 
 
 class FakeConnection:
@@ -191,3 +193,61 @@ def test_chat_evidence_assessment_error_returns_503(
     assert response.status_code == 503
     assert response.json()["detail"] == "Chat service is currently unavailable."
     assert "Invalid assessment" not in response.json()["detail"]
+
+def test_public_health_endpoints_do_not_require_api_key(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
+    client = TestClient(app)
+
+    assert client.get("/").status_code == 200
+    assert client.get("/health").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "payload"),
+    [
+        ("GET", "/health/db", None),
+        ("GET", "/documents", None),
+        ("GET", "/search?q=test", None),
+        ("POST", "/chat", {"question": "Test question?"}),
+    ],
+)
+def test_private_routes_reject_missing_and_invalid_api_keys(
+    monkeypatch, method, path, payload
+):
+    monkeypatch.setenv("API_KEY", "test-api-key")
+    client = TestClient(app)
+
+    missing = client.request(method, path, json=payload)
+    invalid = client.request(
+        method,
+        path,
+        headers={"X-API-Key": "wrong-key"},
+        json=payload,
+    )
+
+    assert missing.status_code == 401
+    assert invalid.status_code == 401
+
+
+def test_private_routes_fail_closed_without_configured_api_key(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
+    client = TestClient(app)
+
+    response = client.get("/documents")
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "API authentication is not configured."
+
+
+def test_chat_is_disabled_even_with_valid_api_key(monkeypatch):
+    monkeypatch.setenv("API_KEY", "test-api-key")
+    monkeypatch.setenv("ENABLE_CHAT", "false")
+    client = TestClient(app, headers={"X-API-Key": "test-api-key"})
+
+    response = client.post(
+        "/chat",
+        json={"question": "Test question?"},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Chat is disabled."
