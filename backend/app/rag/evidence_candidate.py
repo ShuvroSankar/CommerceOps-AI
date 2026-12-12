@@ -223,6 +223,55 @@ def validate_candidate_assessments(response, requirements, candidates):
     ]
 
 
+
+def apply_temporal_evidence_gate(requirements, assessments):
+    """Apply specialized temporal checks to selected evidence."""
+
+    requirement_lookup = {
+        item["id"]: item["requirement"]
+        for item in requirements
+    }
+
+    gated = []
+
+    for assessment in assessments:
+        item = dict(assessment)
+        requirement = requirement_lookup[item["id"]]
+
+        selected = [
+            {"id": candidate_id, "content": quote}
+            for candidate_id, quote in zip(
+                item["candidate_ids"],
+                item["evidence_quotes"],
+            )
+        ]
+
+        filtered = filter_temporal_candidates(
+            requirement,
+            selected,
+        )
+
+        if len(filtered) == len(selected):
+            gated.append(item)
+            continue
+
+        if not filtered:
+            item["status"] = "unsupported"
+            item["candidate_ids"] = []
+            item["evidence_quotes"] = []
+        else:
+            item["candidate_ids"] = [
+                candidate["id"] for candidate in filtered
+            ]
+            item["evidence_quotes"] = [
+                candidate["content"] for candidate in filtered
+            ]
+
+        gated.append(item)
+
+    return gated
+
+
 def assess_evidence(question, results, provider=None):
     """Extract requirements, select source-line candidates, and aggregate."""
     if not isinstance(question, str) or not question.strip():
@@ -281,6 +330,11 @@ def assess_evidence(question, results, provider=None):
         candidates,
     )
 
+    validated = apply_temporal_evidence_gate(
+        requirements,
+        validated,
+    )
+
     verdict, reason = aggregate_verdict(validated)
 
     return {
@@ -289,3 +343,42 @@ def assess_evidence(question, results, provider=None):
         "requirements": validated,
         "candidates": candidates,
     }
+
+
+
+def filter_temporal_candidates(requirement, candidates):
+    """Filter only damaged-item reporting and replacement-approval evidence."""
+
+    import re
+
+    from app.rag.evidence import (
+        _requires_explicit_time_evidence,
+        _has_explicit_time_evidence,
+        _matches_temporal_topic,
+    )
+
+    text = requirement.lower()
+
+    is_reporting = bool(
+        re.search(r"\b(report|reported|reporting)\b", text)
+        and re.search(r"\b(damaged|damage|incorrect)\b", text)
+    )
+
+    is_replacement_approval = bool(
+        re.search(r"\b(replacement|replace)\b", text)
+        and re.search(r"\b(approval|approve|duration|time)\b", text)
+    )
+
+    if not _requires_explicit_time_evidence(requirement):
+        return list(candidates)
+
+    if not (is_reporting or is_replacement_approval):
+        return list(candidates)
+
+    return [
+        item
+        for item in candidates
+        if isinstance(item.get("content"), str)
+        and _has_explicit_time_evidence(item["content"])
+        and _matches_temporal_topic(requirement, item["content"])
+    ]

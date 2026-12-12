@@ -7,6 +7,7 @@ from app.rag.evidence import (
     REQUIREMENT_EXTRACTION_PROMPT,
     assess_evidence,
     extract_requirements,
+    validate_assessments,
 )
 
 
@@ -664,3 +665,98 @@ def test_contradicted_and_unsupported_requirements_produce_partial():
     )
 
     assert result["verdict"] == "partial"
+
+
+def test_temporal_requirement_accepts_explicit_time_evidence():
+    requirements = [
+        extracted_requirement(
+            "R1",
+            "The timeframe within which a damaged item must be reported",
+        ),
+    ]
+    results = [
+        {
+            "content": (
+                "Customers should report damaged items within "
+                "48 hours of delivery."
+            ),
+        },
+    ]
+    response = verification([
+        assessment(
+            "R1",
+            "supported",
+            "Customers should report damaged items within 48 hours of delivery.",
+        ),
+    ])
+
+    validated = validate_assessments(
+        json.loads(response),
+        requirements,
+        results,
+    )
+
+    assert validated[0]["status"] == "supported"
+
+
+def test_temporal_requirement_rejects_process_only_evidence():
+    requirements = [
+        extracted_requirement(
+            "R1",
+            "The duration required for replacement approval",
+        ),
+    ]
+    results = [
+        {
+            "content": (
+                "The support team reviews the report before deciding "
+                "on a replacement or refund."
+            ),
+        },
+    ]
+    response = verification([
+        assessment(
+            "R1",
+            "supported",
+            "The support team reviews the report before deciding on a replacement or refund.",
+        ),
+    ])
+
+    with pytest.raises(EvidenceAssessmentError):
+        validate_assessments(
+            json.loads(response),
+            requirements,
+            results,
+        )
+
+
+def test_refund_duration_cannot_support_replacement_approval_duration():
+    requirements = [
+        extracted_requirement(
+            "R1",
+            "The duration required for replacement approval",
+        ),
+    ]
+    results = [
+        {
+            "content": (
+                "Approved refunds are initiated within 5-7 business days "
+                "after the returned item passes inspection."
+            ),
+        },
+    ]
+    response = verification([
+        assessment(
+            "R1",
+            "supported",
+            "Approved refunds are initiated within 5-7 business days "
+            "after the returned item passes inspection.",
+        ),
+    ])
+
+    with pytest.raises(EvidenceAssessmentError):
+        validate_assessments(
+            json.loads(response),
+            requirements,
+            results,
+        )

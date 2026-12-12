@@ -24,6 +24,18 @@ from app.rag.evidence_two_pass import (
 from app.rag.evidence_two_pass_selective import (
     assess_evidence as assess_two_pass_selective,
 )
+from app.rag.evidence_two_pass_isolated import (
+    assess_evidence as assess_two_pass_isolated,
+)
+from app.rag.evidence_two_pass_v4 import (
+    assess_evidence as assess_two_pass_v4,
+)
+from app.rag.evidence_two_pass_v5 import (
+    assess_evidence as assess_two_pass_v5,
+)
+from app.rag.evidence_two_pass_v6 import (
+    assess_evidence as assess_two_pass_v6,
+)
 
 
 LABELS = ["sufficient", "partial", "insufficient"]
@@ -41,6 +53,10 @@ ASSESSORS = {
     "two_stage_candidate": assess_two_stage_candidate,
     "two_pass": assess_two_pass,
     "two_pass_selective": assess_two_pass_selective,
+    "two_pass_isolated": assess_two_pass_isolated,
+    "two_pass_v4": assess_two_pass_v4,
+    "two_pass_v5": assess_two_pass_v5,
+    "two_pass_v6": assess_two_pass_v6,
 }
 
 def sha256_bytes(value):
@@ -636,6 +652,10 @@ def main():
             if args.architecture in {
                 "two_stage_candidate",
                 "two_pass_selective",
+                "two_pass_isolated",
+                "two_pass_v4",
+                "two_pass_v5",
+                "two_pass_v6",
             }:
                 record["candidates"] = result.get("candidates", [])
 
@@ -701,7 +721,13 @@ def main():
         "metrics": calculate_metrics(records),
         "quote_audit": (
             audit_selective_evidence(records)
-            if args.architecture == "two_pass_selective"
+            if args.architecture in {
+                "two_pass_selective",
+                "two_pass_isolated",
+                "two_pass_v4",
+                "two_pass_v5",
+                "two_pass_v6",
+            }
             else audit_quotes(records)
         ),
         "cases": records,
