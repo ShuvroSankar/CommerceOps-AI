@@ -5,6 +5,7 @@ import os
 from app.embeddings.model import embed_query
 from app.llm.ollama import OllamaProvider
 from app.rag.evidence import EvidenceAssessmentError, assess_evidence
+from app.rag.evidence_two_pass_v6 import assess_evidence as assess_evidence_v6
 from app.rag.prompt import SYSTEM_PROMPT, build_user_prompt
 from app.retrieval.search import search_chunks
 
@@ -32,6 +33,20 @@ Additional rules for partially supported questions:
 - Do not present a partial answer as a complete answer.
 - Be clear about the limits of the available documentation.
 """
+def _get_evidence_assessor():
+    """Resolve the configured assessor; legacy remains the default."""
+    mode = os.getenv("RAG_EVIDENCE_ASSESSOR", "legacy").strip().lower()
+
+    if mode == "legacy":
+        return assess_evidence
+    if mode == "v6":
+        return assess_evidence_v6
+
+    raise ValueError(
+        "RAG_EVIDENCE_ASSESSOR must be either 'legacy' or 'v6'."
+    )
+
+
 def _select_evidence_sources(results, assessment):
     """Return only chunks containing validated evidence quotes."""
     if not isinstance(assessment, dict):
@@ -42,11 +57,55 @@ def _select_evidence_sources(results, assessment):
         raise EvidenceAssessmentError("Missing assessed requirements.")
 
     quotes = []
+
     for item in requirements:
         if not isinstance(item, dict):
             raise EvidenceAssessmentError("Invalid assessed requirement.")
 
         status = item.get("status")
+        is_v6 = (
+            "positive_evidence_quotes" in item
+            or "negative_evidence_quotes" in item
+        )
+
+        if is_v6:
+            if status not in {
+                "supported", "partial", "contradicted", "unsupported"
+            }:
+                raise EvidenceAssessmentError("Invalid V6 requirement status.")
+
+            if (
+                "positive_evidence_quotes" not in item
+                or "negative_evidence_quotes" not in item
+            ):
+                raise EvidenceAssessmentError(
+                    "V6 assessment must include both evidence quote lists."
+                )
+            positive = item["positive_evidence_quotes"]
+            negative = item["negative_evidence_quotes"]
+            if not isinstance(positive, list) or not isinstance(negative, list):
+                raise EvidenceAssessmentError("Invalid V6 evidence quote lists.")
+
+            requirement_quotes = positive + negative
+            if any(
+                not isinstance(quote, str) or not quote.strip()
+                for quote in requirement_quotes
+            ):
+                raise EvidenceAssessmentError(
+                    "V6 evidence quotes must be non-empty strings."
+                )
+
+            if status != "unsupported" and not requirement_quotes:
+                raise EvidenceAssessmentError(
+                    "V6 assessed requirement is missing evidence quotes."
+                )
+
+            # Unsupported requirements may retain negative context quotes.
+            # Their status remains unsupported.
+            quotes.extend(quote.strip() for quote in requirement_quotes)
+            continue
+
+        # Preserve the legacy assessment contract.
         quote = item.get("evidence_quote")
 
         if status == "unsupported":
@@ -68,6 +127,23 @@ def _select_evidence_sources(results, assessment):
         raise EvidenceAssessmentError("No attributable evidence quotes.")
 
     sources = []
+    unmatched = []
+
+    for quote in quotes:
+        matched = False
+        for result in results:
+            content = result.get("content", "")
+            if isinstance(content, str) and quote in content:
+                matched = True
+                break
+        if not matched:
+            unmatched.append(quote)
+
+    if unmatched:
+        raise EvidenceAssessmentError(
+            "One or more evidence quotes do not match retrieved content."
+        )
+
     for result in results:
         content = result.get("content", "")
         if isinstance(content, str) and any(q in content for q in quotes):
@@ -84,16 +160,17 @@ def _select_evidence_sources(results, assessment):
     return sources
 
 
-def _assess_with_retry(question, results, provider):
-    """Run the evidence assessor, retrying once on a validation failure.
+def _assess_with_retry(question, results, provider, assessor=None):
+    """Run the selected assessor, retrying once on validation failure.
 
-    Returns (assessment, attempts). The assessment is None when every
-    attempt failed validation. Provider errors (timeouts, connection
-    failures) are not retried and propagate to the caller.
+    Existing callers default to the legacy module-level assessor.
+    Provider errors are not retried and propagate to the caller.
     """
+    selected_assessor = assessor if assessor is not None else assess_evidence
+
     for attempt in range(1, MAX_ASSESSMENT_ATTEMPTS + 1):
         try:
-            assessment = assess_evidence(
+            assessment = selected_assessor(
                 question=question,
                 results=results,
                 provider=provider,
@@ -108,6 +185,7 @@ def _assess_with_retry(question, results, provider):
             )
 
     return None, MAX_ASSESSMENT_ATTEMPTS
+
 
 def generate_answer(
     connection,
@@ -148,6 +226,18 @@ def generate_answer(
 
         return response
 
+    # Invalid assessor configuration must fail closed.
+    try:
+        evidence_assessor = _get_evidence_assessor()
+    except ValueError as error:
+        logger.error("Invalid evidence assessor configuration: %s", error)
+        return build_result(
+            INSUFFICIENT_EVIDENCE,
+            [],
+            [],
+            "invalid_assessor_config",
+        )
+
     # Embed the question and retrieve relevant document chunks.
     query_vector = embed_query(question)
     results = search_chunks(connection, query_vector, k)
@@ -172,7 +262,10 @@ def generate_answer(
 
     # Assess the complete retrieved context before generating an answer.
     assessment, attempts = _assess_with_retry(
-        question, results, evidence_provider
+        question,
+        results,
+        evidence_provider,
+        assessor=evidence_assessor,
     )
 
     # Assessment failed validation twice: abstain, never guess.
@@ -221,7 +314,7 @@ def generate_answer(
             attempts,
         )
 
-    user_prompt = build_user_prompt(question, results)
+    user_prompt = build_user_prompt(question, results, assessment)
 
     if verdict == "partial":
         user_prompt += (

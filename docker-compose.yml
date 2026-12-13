@@ -10,6 +10,7 @@ services:
       OLLAMA_MODEL: qwen2.5:3b
       API_KEY: ${API_KEY:-commerceops-local-dev-key-change-before-deploy}
       ENABLE_CHAT: ${ENABLE_CHAT:-true}
+      RAG_EVIDENCE_ASSESSOR: ${RAG_EVIDENCE_ASSESSOR:-legacy}
     volumes:
       - ./backend:/app
       - ./data:/data

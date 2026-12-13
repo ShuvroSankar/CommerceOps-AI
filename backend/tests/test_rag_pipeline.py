@@ -109,6 +109,10 @@ def test_sufficient_evidence_generates_answer(
     )
 
     assert "3-5 business days" in fake_llm.user_prompt
+    assert "Validated requirement-level evidence assessment:" in fake_llm.user_prompt
+    assert "[R1] Delivery duration outside Dhaka" in fake_llm.user_prompt
+    assert "Status: supported" in fake_llm.user_prompt
+    assert "Evidence: Delivery outside Dhaka takes 3-5 business days." in fake_llm.user_prompt
     assert fake_llm.system_prompt == pipeline.SYSTEM_PROMPT
 
     assert len(assessment_calls) == 1
@@ -158,12 +162,55 @@ def test_partial_evidence_generates_qualified_answer(
     assert "unspecified" in fake_llm.user_prompt
 
     assert "what remains unspecified" in fake_llm.user_prompt
+    assert "[R1] Delivery availability" in fake_llm.user_prompt
+    assert "[R2] Severe-weather delivery duration" in fake_llm.user_prompt
+    assert "Status: unsupported" in fake_llm.user_prompt
+    assert "Evidence: No supporting quotation." in fake_llm.user_prompt
 
     assert fake_llm.system_prompt == (
         pipeline.PARTIAL_SYSTEM_PROMPT
     )
 
     assert len(result["sources"]) == 1
+
+
+
+def test_contradicted_requirement_is_explicitly_passed_to_generator(
+    monkeypatch,
+    mock_retrieval,
+):
+    fake_llm = FakeLLM("No. We do deliver outside Dhaka.")
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        lambda question, results, provider=None: {
+            "verdict": "sufficient",
+            "reason": "The FAQ explicitly confirms delivery outside Dhaka.",
+            "requirements": [
+                {
+                    "id": "R1",
+                    "requirement": "Delivery is unavailable outside Dhaka",
+                    "status": "contradicted",
+                    "evidence_quote": "Yes, we deliver outside Dhaka.",
+                },
+            ],
+        },
+    )
+
+    result = pipeline.generate_answer(
+        connection=None,
+        question="Is delivery unavailable outside Dhaka?",
+        provider=fake_llm,
+    )
+
+    assert fake_llm.called is True
+    assert "[R1] Delivery is unavailable outside Dhaka" in fake_llm.user_prompt
+    assert "Status: contradicted" in fake_llm.user_prompt
+    assert "Evidence: Yes, we deliver outside Dhaka." in fake_llm.user_prompt
+    assert "contradicted requirements" in fake_llm.system_prompt
+    assert len(result["sources"]) == 1
+    assert result["sources"][0]["source"] == "operations/customer_faq.txt"
 
 
 def test_evaluation_trace_is_hidden_by_default(
@@ -573,3 +620,133 @@ def test_malformed_assessment_abstains_before_answer_generation(
     assert result["answer"] == pipeline.INSUFFICIENT_EVIDENCE
     assert result["sources"] == []
     assert result["evaluation_trace"]["evidence_verdict"] == "assessment_error"
+
+def test_v6_assessor_is_selected_when_configured(
+    monkeypatch,
+    mock_retrieval,
+):
+    monkeypatch.setenv("RAG_EVIDENCE_ASSESSOR", "v6")
+
+    fake_llm = FakeLLM("Delivery takes 3-5 business days.")
+    calls = []
+
+    def fake_v6_assessment(question, results, provider=None):
+        calls.append((question, results, provider))
+        return {
+            "verdict": "sufficient",
+            "reason": "The delivery duration is explicitly stated.",
+            "requirements": [
+                {
+                    "id": "R1",
+                    "requirement": "Delivery duration outside Dhaka",
+                    "status": "supported",
+                    "positive_classification": "direct",
+                    "positive_evidence_quotes": [
+                        "Delivery outside Dhaka takes 3-5 business days."
+                    ],
+                    "negative_classification": "none",
+                    "negative_evidence_quotes": [],
+                    "evidence_relationship": "compatible",
+                }
+            ],
+        }
+
+    def unexpected_legacy_assessment(*args, **kwargs):
+        pytest.fail("Legacy assessor should not run in V6 mode.")
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence_v6",
+        fake_v6_assessment,
+    )
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        unexpected_legacy_assessment,
+    )
+
+    result = pipeline.generate_answer(
+        connection=None,
+        question=QUESTION,
+        provider=fake_llm,
+    )
+
+    assert len(calls) == 1
+    assert calls[0][0] == QUESTION
+    assert fake_llm.called is True
+    assert result["answer"] == "Delivery takes 3-5 business days."
+    assert len(result["sources"]) == 1
+    assert result["sources"][0]["source"] == (
+        "policies/shipping_policy.txt"
+    )
+    assert "Positive evidence:" in fake_llm.user_prompt
+    assert "Negative evidence:" in fake_llm.user_prompt
+
+
+def test_legacy_assessor_remains_default(
+    monkeypatch,
+    mock_retrieval,
+):
+    monkeypatch.delenv("RAG_EVIDENCE_ASSESSOR", raising=False)
+
+    fake_llm = FakeLLM()
+    calls = []
+
+    def fake_legacy_assessment(question, results, provider=None):
+        calls.append(question)
+        return supported_assessment()
+
+    def unexpected_v6_assessment(*args, **kwargs):
+        pytest.fail("V6 assessor should not run by default.")
+
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence",
+        fake_legacy_assessment,
+    )
+    monkeypatch.setattr(
+        pipeline,
+        "assess_evidence_v6",
+        unexpected_v6_assessment,
+    )
+
+    result = pipeline.generate_answer(
+        connection=None,
+        question=QUESTION,
+        provider=fake_llm,
+    )
+
+    assert calls == [QUESTION]
+    assert fake_llm.called is True
+    assert len(result["sources"]) == 1
+
+
+def test_invalid_assessor_configuration_abstains_without_llm(
+    monkeypatch,
+):
+    monkeypatch.setenv("RAG_EVIDENCE_ASSESSOR", "unknown")
+
+    fake_llm = FakeLLM()
+
+    def unexpected_embedding(*args, **kwargs):
+        pytest.fail("Embedding should not run with invalid configuration.")
+
+    monkeypatch.setattr(
+        pipeline,
+        "embed_query",
+        unexpected_embedding,
+    )
+
+    result = pipeline.generate_answer(
+        connection=None,
+        question=QUESTION,
+        provider=fake_llm,
+        include_evaluation_trace=True,
+    )
+
+    assert fake_llm.called is False
+    assert result["answer"] == pipeline.INSUFFICIENT_EVIDENCE
+    assert result["sources"] == []
+    assert result["evaluation_trace"]["evidence_verdict"] == (
+        "invalid_assessor_config"
+    )
