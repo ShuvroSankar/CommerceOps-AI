@@ -207,10 +207,14 @@ def _parse_json_response(raw_response, stage):
         ) from error
 
 
-def extract_requirements(question, provider):
+def extract_requirements(question, provider, system_prompt=None):
     """Extract material requirements without exposing retrieved context."""
     raw_response = provider.generate(
-        system_prompt=REQUIREMENT_EXTRACTION_PROMPT,
+        system_prompt=(
+            system_prompt
+            if system_prompt is not None
+            else REQUIREMENT_EXTRACTION_PROMPT
+        ),
         user_prompt=(
             "Customer question:\n"
             f"{question}\n\n"

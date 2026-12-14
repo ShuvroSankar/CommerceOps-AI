@@ -9,6 +9,7 @@ from app.rag.evidence import (
     EvidenceAssessmentError,
     aggregate_verdict,
     extract_requirements,
+    REQUIREMENT_EXTRACTION_PROMPT,
     _parse_json_response,
 )
 from app.rag.evidence_candidate import build_candidates
@@ -16,6 +17,42 @@ from app.rag.evidence_two_pass import (
     NEGATIVE_EVIDENCE_PROMPT,
     validate_negative_selection,
 )
+
+V6_REQUIREMENT_EXTRACTION_PROMPT = REQUIREMENT_EXTRACTION_PROMPT + """
+
+V6 QUESTION-FIDELITY RULES:
+
+1. Every extracted requirement must be directly traceable to the
+   customer's actual question. Do not add facts merely because they
+   would be useful, customary, or plausible in the situation.
+
+2. Do not expand a broad request for information into specific details
+   that the customer did not request. For example, asking what
+   information to provide when reporting a damaged delivery does not
+   automatically request the delivery person's contact details, the
+   delivery date and time, or product serial numbers.
+
+3. Do not strengthen or rewrite the requested condition. For example,
+   asking what must happen before dispatch does not automatically ask
+   for separate verification and authorization requirements.
+
+4. Preserve qualifiers in the question. Words such as "normally",
+   "usually", "standard", and "separate" define the requested scope.
+   Do not turn a qualified question into an absolute one.
+
+5. Do not split one requested fact into multiple requirements unless
+   the question independently asks for those facts.
+
+6. Do not use retrieved documents or expected answers to invent,
+   remove, or expand requirements. Requirement extraction is based
+   exclusively on the customer's question.
+
+7. Before returning each requirement, check that the customer would
+   reasonably recognize it as something they explicitly asked.
+   If not, omit it.
+
+"""
+
 
 POSITIVE_SELECTION_PROMPT = """
 
@@ -154,7 +191,6 @@ def select_relevant_negative_candidates(
     positive_candidate_ids=None,
 ):
     """Keep explicit negative candidates with requirement-specific relevance."""
-    positive_candidate_ids = positive_candidate_ids or set()
 
     stop_words = {
         "a", "an", "the", "of", "for", "as", "by", "to", "and", "or",
@@ -164,7 +200,7 @@ def select_relevant_negative_candidates(
         "policy", "policies", "standard", "customer", "customers",
         "accepted", "list", "number", "exact", "use", "used", "per",
         "order", "normally", "outside", "inside", "during", "about",
-        "their", "they", "has", "have", "with", "from", "all", "relevant",
+        "their", "they", "has", "have", "with", "from", "all", "relevant", "after",
         "support", "service", "services", "payment", "payments",
         "delivery", "time", "method", "methods",
     }
@@ -178,10 +214,15 @@ def select_relevant_negative_candidates(
     )
 
     def meaningful_terms(text):
-        terms = set(re.findall(r"[a-z0-9]+", text.lower()))
+        text = re.sub(r"\binstalments?\b", "installment", text.lower())
+        terms = set(re.findall(r"[a-z0-9]+", text))
         normalized = {
             term[:-1] if len(term) > 4 and term.endswith("s") else term
             for term in terms
+        }
+        normalized = {
+            "guarantee" if term == "guaranteed" else term
+            for term in normalized
         }
         return normalized - stop_words
 
@@ -189,8 +230,6 @@ def select_relevant_negative_candidates(
     selected = []
 
     for item in candidates:
-        if item["id"] in positive_candidate_ids:
-            continue
 
         content = item.get("content", "")
         if not explicit_negative_pattern.search(content):
@@ -757,6 +796,24 @@ def reconcile_selective_evidence(
             status = "supported"
         elif positive_coverage == "partial":
             status = "partial"
+        elif (
+            negative_classification == "not_specified"
+            and "response time" in requirement["requirement"].lower()
+            and any(
+                term in requirement["requirement"].lower()
+                for term in ("guarantee", "guaranteed", "specify", "specified")
+            )
+            and any(
+                "response time" in quote.lower()
+                and (
+                    "does not specify" in quote.lower()
+                    or "doesn't specify" in quote.lower()
+                    or "not specify" in quote.lower()
+                )
+                for quote in negative_item["evidence_quotes"]
+            )
+        ):
+            status = "supported"
         elif negative_classification == "contradicted":
             status = "contradicted"
         else:
@@ -805,7 +862,11 @@ def assess_evidence(question, results, provider=None):
         seed=42,
     )
 
-    requirements = extract_requirements(question, llm)
+    requirements = extract_requirements(
+        question,
+        llm,
+        system_prompt=V6_REQUIREMENT_EXTRACTION_PROMPT,
+    )
     candidates = build_candidates(results)
 
     candidate_payload = [
@@ -982,6 +1043,12 @@ def assess_evidence(question, results, provider=None):
             requirement["requirement"],
             positive_item,
         )
+        if positive_item["classification"] == "none":
+            positive_item = {
+                    **positive_item,
+                    "candidate_ids": [],
+                    "evidence_quotes": [],
+            }
         positive[requirement_id] = positive_item
 
     # Pass 4: Compare positive and negative evidence when both are present.

@@ -1,3 +1,4 @@
+from app.rag.evidence_two_pass_v6 import select_relevant_negative_candidates
 from app.rag.evidence_two_pass_v6 import validate_positive_selection
 
 import json
@@ -769,3 +770,159 @@ def test_positive_selection_keeps_original_payment_method_evidence():
     )
 
     assert result["R1"]["candidate_ids"] == ["C005"]
+
+def test_unrelated_dispatch_cancellation_exclusion_is_filtered():
+    requirement = (
+        "The duration of time tracking information becomes available "
+        "after dispatch notification"
+    )
+    candidates = [
+        {
+            "id": "C019",
+            "content": (
+                "The policy does not specify a guaranteed cancellation "
+                "approval time, a dispatch cutoff hour, or the ability "
+                "to edit an order after it has been handed to the "
+                "delivery partner."
+            ),
+        }
+    ]
+
+    result = select_relevant_negative_candidates(
+        requirement,
+        candidates,
+        positive_candidate_ids=set(),
+    )
+
+    assert result == []
+
+
+def test_tracking_refresh_exclusion_is_retained():
+    requirement = (
+        "The frequency with which tracking information is refreshed"
+    )
+    candidates = [
+        {
+            "id": "C100",
+            "content": (
+                "The policy does not specify the frequency with which "
+                "tracking information is refreshed."
+            ),
+        }
+    ]
+
+    result = select_relevant_negative_candidates(
+        requirement,
+        candidates,
+        positive_candidate_ids=set(),
+    )
+
+    assert [item["id"] for item in result] == ["C100"]
+
+
+def test_guaranteed_response_time_negative_evidence_is_retained():
+    requirement = (
+        "Whether the customer-support policy guarantees a response time"
+    )
+    candidates = [
+        {
+            "id": "C016",
+            "content": (
+                "The support policy does not specify a guaranteed "
+                "response time, a telephone hotline, live chat "
+                "availability, or 24-hour support."
+            ),
+        }
+    ]
+
+    result = select_relevant_negative_candidates(
+        requirement,
+        candidates,
+        positive_candidate_ids=set(),
+    )
+
+    assert [item["id"] for item in result] == ["C016"]
+
+def test_negative_candidate_remains_eligible_when_preselected_as_positive():
+    requirement = (
+        "Whether the customer-support policy guarantees a response time"
+    )
+    candidates = [
+        {
+            "id": "C016",
+            "content": (
+                "The support policy does not specify a guaranteed "
+                "response time, a telephone hotline, live chat "
+                "availability, or 24-hour support."
+            ),
+        }
+    ]
+
+    result = select_relevant_negative_candidates(
+        requirement,
+        candidates,
+        positive_candidate_ids={"C016"},
+    )
+
+    assert [item["id"] for item in result] == ["C016"]
+
+
+def test_explicitly_unspecified_guaranteed_response_time_resolves_requirement():
+    from app.rag.evidence_two_pass_v6 import reconcile_selective_evidence
+
+    requirements = [
+        {
+            "id": "R1",
+            "requirement": (
+                "Whether the customer-support policy guarantees a response time"
+            ),
+        }
+    ]
+    positive = {
+        "R1": {
+            "classification": "none",
+            "candidate_ids": [],
+            "evidence_quotes": [],
+        }
+    }
+    negative = {
+        "R1": {
+            "classification": "not_specified",
+            "candidate_ids": ["C016"],
+            "evidence_quotes": [
+                "The support policy does not specify a guaranteed response time, "
+                "a telephone hotline, live chat availability, or 24-hour support."
+            ],
+        }
+    }
+
+    result = reconcile_selective_evidence(
+        requirements,
+        positive,
+        negative,
+    )
+
+    assert result[0]["status"] == "supported"
+def test_british_spelling_instalment_matches_negative_evidence():
+    requirement = (
+        "Whether the payment policy offers instalment plans"
+    )
+
+    candidates = [
+        {
+            "id": "C017",
+            "content": (
+                "The policy does not specify installment plans, "
+                "foreign-currency payments, cryptocurrency, "
+                "bank-transfer payments, or a separate COD service fee."
+            ),
+        }
+    ]
+
+    result = select_relevant_negative_candidates(
+        requirement,
+        candidates,
+        positive_candidate_ids=set(),
+    )
+
+    assert [item["id"] for item in result] == ["C017"]
