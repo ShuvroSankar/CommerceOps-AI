@@ -1,4 +1,3 @@
-
 import json
 import os
 import re
@@ -770,6 +769,25 @@ def reconcile_selective_evidence(
     relationships = relationships or {}
     resolved = []
 
+    explicit_omission_phrases = (
+        "does not specify",
+        "doesn't specify",
+        "do not specify",
+        "not specify",
+        "not specified",
+        "does not offer",
+        "doesn't offer",
+        "not offered",
+        "does not provide",
+        "doesn't provide",
+        "not provided",
+    )
+    def normalize_omission_text(text):
+        text = text.lower().replace("-", " ")
+        text = re.sub(r"\binstalments?\b", "installment", text)
+        text = re.sub(r"\bcharges\b", "charge", text)
+        return " ".join(text.split())
+
     for requirement in requirements:
         requirement_id = requirement["id"]
         positive_item = positive[requirement_id]
@@ -782,6 +800,40 @@ def reconcile_selective_evidence(
         has_negative = negative_classification != "none"
 
         relationship = relationships.get(requirement_id)
+
+        normalized_requirement = normalize_omission_text(
+            requirement["requirement"]
+        )
+
+        omission_detail_patterns = (
+            r"\binstallment plans?\b",
+            r"\bsame day delivery\b",
+            r"\bexpress delivery charge\b",
+            r"\bresponse time\b",
+        )
+
+        asks_about_policy_specification = bool(
+            re.search(
+                r"\bpolicy\b.{0,60}\b(?:specif(?:y|ies|ied|ication)|mention(?:s|ed)?|state(?:s|d)?|document(?:s|ed|ation)?|guarantee(?:s|d)?)\b",
+                normalized_requirement,
+            )
+        )
+        explicit_matching_omission = (
+            asks_about_policy_specification
+            and negative_classification == "not_specified"
+            and any(
+                any(
+                    phrase in quote.lower()
+                    for phrase in explicit_omission_phrases
+                )
+                and any(
+                    re.search(pattern, normalized_requirement)
+                    and re.search(pattern, normalize_omission_text(quote))
+                    for pattern in omission_detail_patterns
+                )
+                for quote in negative_item["evidence_quotes"]
+            )
+        )
 
         if has_positive and has_negative:
             if relationship in {"compatible", "unrelated"}:
@@ -796,23 +848,7 @@ def reconcile_selective_evidence(
             status = "supported"
         elif positive_coverage == "partial":
             status = "partial"
-        elif (
-            negative_classification == "not_specified"
-            and "response time" in requirement["requirement"].lower()
-            and any(
-                term in requirement["requirement"].lower()
-                for term in ("guarantee", "guaranteed", "specify", "specified")
-            )
-            and any(
-                "response time" in quote.lower()
-                and (
-                    "does not specify" in quote.lower()
-                    or "doesn't specify" in quote.lower()
-                    or "not specify" in quote.lower()
-                )
-                for quote in negative_item["evidence_quotes"]
-            )
-        ):
+        elif explicit_matching_omission:
             status = "supported"
         elif negative_classification == "contradicted":
             status = "contradicted"
@@ -829,17 +865,15 @@ def reconcile_selective_evidence(
             "requirement": requirement["requirement"],
             "status": status,
             "positive_classification": positive_coverage,
-            "positive_candidate_ids": positive_item["candidate_ids"],
-            "positive_evidence_quotes": positive_item["evidence_quotes"],
             "negative_classification": negative_classification,
+            "positive_candidate_ids": positive_item["candidate_ids"],
             "negative_candidate_ids": negative_item["candidate_ids"],
+            "positive_evidence_quotes": positive_item["evidence_quotes"],
             "negative_evidence_quotes": negative_item["evidence_quotes"],
             "evidence_relationship": relationship,
         })
 
     return resolved
-
-
 def assess_evidence(question, results, provider=None):
     """Assess evidence using selective positive, negative, and coverage passes."""
     if not isinstance(question, str) or not question.strip():

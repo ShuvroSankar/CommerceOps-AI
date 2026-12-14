@@ -926,3 +926,84 @@ def test_british_spelling_instalment_matches_negative_evidence():
     )
 
     assert [item["id"] for item in result] == ["C017"]
+def _assert_explicit_policy_omission_is_supported(requirement, quote):
+    from app.rag.evidence_two_pass_v6 import reconcile_selective_evidence
+
+    requirements = [
+        {"id": "R1", "requirement": requirement}
+    ]
+    positive = {
+        "R1": {
+            "classification": "none",
+            "candidate_ids": [],
+            "evidence_quotes": [],
+        }
+    }
+    negative = {
+        "R1": {
+            "classification": "not_specified",
+            "candidate_ids": ["C_TEST"],
+            "evidence_quotes": [quote],
+        }
+    }
+
+    result = reconcile_selective_evidence(
+        requirements,
+        positive,
+        negative,
+    )
+
+    assert result[0]["status"] == "supported"
+
+
+def test_explicitly_unspecified_instalment_plans_resolves_requirement():
+    _assert_explicit_policy_omission_is_supported(
+        "Whether the payment policy specifies instalment plans",
+        "The policy does not specify installment plans, foreign-currency "
+        "payments, cryptocurrency, bank-transfer payments, or a separate "
+        "COD service fee.",
+    )
+
+
+def test_explicitly_unspecified_same_day_delivery_resolves_requirement():
+    _assert_explicit_policy_omission_is_supported(
+        "Whether the shipping policy specifies same-day delivery",
+        "The standard policy does not specify same-day delivery, express "
+        "delivery charges, international shipping, delivery time slots, "
+        "or compensation for late delivery.",
+    )
+
+
+def test_explicitly_unspecified_express_delivery_charge_resolves_requirement():
+    _assert_explicit_policy_omission_is_supported(
+        "Whether the shipping policy specifies an express-delivery charge",
+        "The standard policy does not specify same-day delivery, express "
+        "delivery charges, international shipping, delivery time slots, "
+        "or compensation for late delivery.",
+    )
+
+def test_policy_omission_does_not_establish_feature_availability():
+    from app.rag.evidence_two_pass_v6 import reconcile_selective_evidence
+
+    requirements = [
+        {"id": "R1", "requirement": "Whether the store offers installment plans"}
+    ]
+    positive = {
+        "R1": {
+            "classification": "none",
+            "candidate_ids": [],
+            "evidence_quotes": [],
+        }
+    }
+    negative = {
+        "R1": {
+            "classification": "not_specified",
+            "candidate_ids": ["C_TEST"],
+            "evidence_quotes": [
+                "The policy does not specify installment plans."
+            ],
+        }
+    }
+
+    result = reconcile_selective_evidence(requirements, positive, negative)
+    assert result[0]["status"] == "unsupported"
