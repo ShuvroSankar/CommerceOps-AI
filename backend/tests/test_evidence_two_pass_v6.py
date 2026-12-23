@@ -1962,3 +1962,60 @@ def test_explicit_numeric_average_repair_time_is_preserved():
 
     assert result["candidate_ids"] == ["C_AVERAGE"]
     assert result["evidence_quotes"] == [quote]
+
+
+def test_battery_cell_type_requires_explicit_cell_evidence():
+    from app.rag.evidence_two_pass_v6 import enforce_positive_attribute_match
+
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C006"],
+        "evidence_quotes": [
+            "Description: 10,000mAh power bank with USB-C input and output."
+        ],
+    }
+
+    result = enforce_positive_attribute_match(
+        "The type of battery cells used in the Compact Power Bank",
+        positive,
+    )
+
+    assert result["classification"] == "partial"
+    assert result["candidate_ids"] == ["C006"]
+    assert result["evidence_quotes"] == positive["evidence_quotes"]
+
+
+def test_explicit_battery_cell_chemistry_preserves_complete_coverage():
+    from app.rag.evidence_two_pass_v6 import enforce_positive_attribute_match
+
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C007"],
+        "evidence_quotes": ["Battery cells: Lithium-ion (Li-ion)."],
+    }
+
+    result = enforce_positive_attribute_match(
+        "The type of battery cells used in the Compact Power Bank",
+        positive,
+    )
+
+    assert result == positive
+
+
+def test_battery_cell_type_guard_does_not_change_capacity_coverage():
+    from app.rag.evidence_two_pass_v6 import enforce_positive_attribute_match
+
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C006"],
+        "evidence_quotes": [
+            "Description: 10,000mAh power bank with USB-C input and output."
+        ],
+    }
+
+    result = enforce_positive_attribute_match(
+        "The capacity of the Compact Power Bank",
+        positive,
+    )
+
+    assert result == positive

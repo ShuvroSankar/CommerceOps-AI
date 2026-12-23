@@ -1818,6 +1818,34 @@ def enforce_named_product_section_match(requirement, positive, candidates):
 def enforce_positive_attribute_match(requirement, positive):
     """Reject evidence that does not match the requested attribute."""
     quotes = positive["evidence_quotes"]
+    asks_battery_cell_type = bool(
+        re.search(
+            r"\b(?:type|chemistry)\s+of\s+(?:the\s+)?battery\s+cells?\b"
+            r"|\bbattery\s+cells?\s+(?:type|chemistry)\b"
+            r"|\bcell\s+(?:type|chemistry)\b"
+            r"|\bbattery\s+chemistry\b",
+            requirement,
+            re.IGNORECASE,
+        )
+    )
+    if asks_battery_cell_type:
+        explicit_cell_type_pattern = re.compile(
+            r"\b(?:lithium[\s-]?ion|li[\s-]?ion|"
+            r"lithium[\s-]?polymer|li[\s-]?polymer|"
+            r"lithium[\s-]?iron[\s-]?phosphate|lifepo4|"
+            r"nickel[\s-]?metal[\s-]?hydride|nimh|"
+            r"nickel[\s-]?cadmium|nicd|nmc|lfp|nca|lco|lmo)\b"
+            r"|\b(?:battery\s+)?cell\s+(?:type|chemistry)\s*[:=]\s*"
+            r"[A-Za-z0-9][A-Za-z0-9 ./+-]*",
+            re.IGNORECASE,
+        )
+        if not any(
+            explicit_cell_type_pattern.search(quote)
+            for quote in quotes
+        ):
+            if positive.get("classification") == "complete":
+                return {**positive, "classification": "partial"}
+            return positive
 
     asks_assigned_delivery_provider = bool(
         re.search(
