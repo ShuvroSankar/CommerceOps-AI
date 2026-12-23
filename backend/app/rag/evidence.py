@@ -291,7 +291,8 @@ def extract_requirements(question, provider, system_prompt=None):
 
 TEMPORAL_REQUIREMENT_PATTERN = re.compile(
     r"\b(duration|timeframe|time frame|deadline|waiting period|"
-    r"time required|time taken|approval time|how long|how soon)\b",
+    r"time required|time taken|approval time|how long|how soon|"
+    r"period\s+within\s+which|within\s+what\s+period)\b",
     re.IGNORECASE,
 )
 

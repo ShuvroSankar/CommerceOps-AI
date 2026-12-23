@@ -199,3 +199,34 @@ def test_temporal_gate_preserves_supported_status_when_valid_evidence_survives()
     assert result[0]["status"] == "supported"
     assert result[0]["candidate_ids"] == ["C018"]
     assert result[0]["evidence_quotes"] == [valid_quote]
+
+def test_reporting_period_phrasings_select_only_matching_deadline_evidence():
+    candidates = [
+        candidate("C001", "Customers should report damaged or incorrect items within 48 hours of delivery."),
+        candidate("C002", "The report should include the order number and clear photographs of the item and packaging."),
+        candidate("C003", "The support team reviews the report before deciding on a replacement or refund."),
+        candidate("C004", "Approved refunds are initiated within 5-7 business days."),
+    ]
+
+    requirements = [
+        "The period within which a customer must report a damaged or incorrect delivery",
+        "Within what period must a customer report a damaged or incorrect delivery?",
+    ]
+
+    for requirement in requirements:
+        result = filter_temporal_candidates(requirement, candidates)
+        assert [item["id"] for item in result] == ["C001"]
+
+
+def test_damaged_delivery_report_information_requirement_bypasses_temporal_filter():
+    candidates = [
+        candidate("C001", "Customers should report damaged items within 48 hours."),
+        candidate("C002", "The report should include the order number and clear photographs of the item and packaging."),
+    ]
+
+    result = filter_temporal_candidates(
+        "What information should accompany a damaged delivery report?",
+        candidates,
+    )
+
+    assert result == candidates
