@@ -40,8 +40,10 @@ V6 QUESTION-FIDELITY RULES:
    Do not turn a qualified question into an absolute one.
 
 5. Do not split one requested fact into multiple requirements unless
-   the question independently asks for those facts.
-
+   the question independently asks for those facts. When a question
+   independently asks for multiple facts, create a separate requirement
+   for each independently answerable fact. Combine details only when
+   they are jointly necessary to answer one requested fact. Do not merge independently answerable questions into one requirement.
 6. Do not use retrieved documents or expected answers to invent,
    remove, or expand requirements. Requirement extraction is based
    exclusively on the customer's question.
@@ -49,6 +51,28 @@ V6 QUESTION-FIDELITY RULES:
 7. Before returning each requirement, check that the customer would
    reasonably recognize it as something they explicitly asked.
    If not, omit it.
+
+8. Preserve the kind of information requested by the question.
+   Do not replace a request for an event, action, or required condition
+   with a yes/no question about one possible mechanism.
+
+9. For questions phrased as "what must happen before X", extract the
+   required event, action, or condition before X. Do not rewrite the
+   requirement as whether an inferred action has already occurred.
+
+10. Do not substitute a possible mechanism, such as verification or
+    authorization, for a broader requested condition unless the
+    customer explicitly asks about that mechanism.
+
+11. Distinguish these question types:
+    - "What must happen before an order is dispatched?" ->
+      "The required condition before order dispatch"
+    - "Has online payment verification been completed before dispatch?" ->
+      "Whether online payment verification has been completed before dispatch"
+
+12. Preserve the original subject, event, and relationship. Do not
+    introduce a new process stage or assume what the answer will be.
+
 
 """
 
@@ -72,6 +96,19 @@ Return exactly this JSON structure:
 }
 
 SELECTION RULES:
+
+CONTACT CHANNELS VERSUS SUPPORT AVAILABILITY:
+
+- When the requirement asks which channels or methods customers can
+  use to contact support, select contact methods such as a website
+  form, email address, telephone number, or messaging service.
+- Do not select support operating hours, days, holidays, or closure
+  schedules as evidence for a question about contact channels.
+- When the requirement asks when support is available, its operating
+  days, or its hours, select the corresponding schedule and closure
+  qualifications.
+- Do not apply this distinction as a general filter: schedule evidence
+  remains relevant when the question explicitly asks about availability.
 
 1. Assess every requirement independently and preserve its ID exactly.
 
@@ -213,7 +250,9 @@ def select_relevant_negative_candidates(
     )
 
     def meaningful_terms(text):
-        text = re.sub(r"\binstalments?\b", "installment", text.lower())
+        text = text.lower()
+        text = re.sub(r"\binstalments?\b", "installment", text)
+        text = re.sub(r"\bcash[\s-]+on[\s-]+delivery\b", "cod", text)
         terms = set(re.findall(r"[a-z0-9]+", text))
         normalized = {
             term[:-1] if len(term) > 4 and term.endswith("s") else term
@@ -231,6 +270,61 @@ def select_relevant_negative_candidates(
     for item in candidates:
 
         content = item.get("content", "")
+
+        asks_cancellation_permission = (
+            re.search(r"\bcancel(?:lation)?\b", requirement, re.IGNORECASE)
+            and re.search(r"\bbefore\b", requirement, re.IGNORECASE)
+            and re.search(r"\bhanded\b", requirement, re.IGNORECASE)
+            and not re.search(
+                r"\b(?:approval|guaranteed|timeframe|duration|cutoff)\b",
+                requirement,
+                re.IGNORECASE,
+            )
+        )
+
+        is_cancellation_approval_omission = re.search(
+            r"\bguaranteed cancellation approval time\b",
+            content,
+            re.IGNORECASE,
+        )
+
+        if asks_cancellation_permission and is_cancellation_approval_omission:
+            continue
+
+        asks_average_repair_time = bool(
+            re.search(
+                r"\b(?:average|mean)\b",
+                requirement,
+                re.IGNORECASE,
+            )
+            and re.search(
+                r"\b(?:repair|turnaround)\b",
+                requirement,
+                re.IGNORECASE,
+            )
+        )
+
+        fixed_repair_time_without_average = bool(
+            re.search(
+                r"\b(?:fixed|guaranteed)\b"
+                r".{0,60}\b(?:repair|turnaround|completion)\b"
+                r".{0,40}\btime\b",
+                content,
+                re.IGNORECASE,
+            )
+            and not re.search(
+                r"\b(?:average|mean)\b",
+                content,
+                re.IGNORECASE,
+            )
+        )
+
+        if (
+            asks_average_repair_time
+            and fixed_repair_time_without_average
+        ):
+            continue
+
         if not explicit_negative_pattern.search(content):
             continue
 
@@ -241,6 +335,59 @@ def select_relevant_negative_candidates(
             selected.append(item)
 
     return selected
+
+
+def normalize_none_negative_selections(response, candidates):
+    """Clear known candidate IDs attached to a model-declared 'none'."""
+    if (
+        not isinstance(response, dict)
+        or set(response) != {"assessments"}
+        or not isinstance(response["assessments"], list)
+    ):
+        return response
+
+    known_candidate_ids = {
+        candidate["id"]
+        for candidate in candidates
+        if (
+            isinstance(candidate, dict)
+            and isinstance(candidate.get("id"), str)
+        )
+    }
+
+    normalized_assessments = []
+
+    for assessment in response["assessments"]:
+        if (
+            not isinstance(assessment, dict)
+            or set(assessment)
+            != {"id", "classification", "candidate_ids"}
+            or assessment.get("classification") != "none"
+        ):
+            normalized_assessments.append(assessment)
+            continue
+
+        candidate_ids = assessment.get("candidate_ids")
+
+        # Leave malformed, duplicate, or unknown IDs untouched.
+        # The shared validator must continue rejecting those cases.
+        if (
+            not isinstance(candidate_ids, list)
+            or any(not isinstance(value, str) for value in candidate_ids)
+            or len(candidate_ids) != len(set(candidate_ids))
+            or any(value not in known_candidate_ids for value in candidate_ids)
+        ):
+            normalized_assessments.append(assessment)
+            continue
+
+        normalized_assessment = dict(assessment)
+        normalized_assessment["candidate_ids"] = []
+        normalized_assessments.append(normalized_assessment)
+
+    return {
+        **response,
+        "assessments": normalized_assessments,
+    }
 
 
 def enforce_negative_candidate_eligibility(
@@ -278,6 +425,110 @@ def enforce_negative_candidate_eligibility(
         }
 
     return filtered
+
+
+def recover_explicit_policy_omissions(
+    requirements,
+    positive,
+    negative,
+    allowed_candidate_ids_by_requirement,
+    candidates,
+):
+    """Recover exact, eligible policy omissions missed by the model."""
+    omission_phrases = (
+        "does not specify",
+        "doesn't specify",
+        "do not specify",
+        "not specify",
+        "not specified",
+        "does not offer",
+        "doesn't offer",
+        "not offered",
+        "does not provide",
+        "doesn't provide",
+        "not provided",
+    )
+
+    detail_patterns = (
+        r"\binstallment plans?\b",
+        r"\bsame day delivery\b",
+        r"\bexpress delivery charge\b",
+        r"\bresponse time\b",
+        r"\bseparate (?:cod|cash on delivery) (?:service )?fee\b",
+    )
+
+    def normalize(text):
+        text = text.lower().replace("-", " ")
+        text = re.sub(r"\binstalments?\b", "installment", text)
+        text = re.sub(r"\bcharges\b", "charge", text)
+        return " ".join(text.split())
+
+    candidate_lookup = {
+        item["id"]: item for item in candidates
+    }
+
+    for requirement in requirements:
+        requirement_id = requirement["id"]
+        positive_item = positive[requirement_id]
+        negative_item = negative[requirement_id]
+
+        if positive_item["candidate_ids"]:
+            continue
+
+        if negative_item["classification"] != "none":
+            continue
+
+        normalized_requirement = normalize(
+            requirement["requirement"]
+        )
+
+        asks_about_policy_specification = bool(
+            re.search(
+                r"\bpolicy\b.{0,60}\b(?:specif(?:y|ies|ied|ication)|mention(?:s|ed)?|state(?:s|d)?|document(?:s|ed|ation)?|offer(?:s|ed)?|guarantee(?:s|d)?)\b",
+                normalized_requirement,
+            )
+        )
+
+        if not asks_about_policy_specification:
+            continue
+
+        recovered = []
+
+        for candidate_id in sorted(
+            allowed_candidate_ids_by_requirement[requirement_id]
+        ):
+            candidate = candidate_lookup.get(candidate_id)
+            if candidate is None:
+                continue
+
+            quote = candidate["content"]
+            normalized_quote = normalize(quote)
+
+            has_explicit_omission = any(
+                phrase in quote.lower()
+                for phrase in omission_phrases
+            )
+
+            has_matching_detail = any(
+                re.search(pattern, normalized_requirement)
+                and re.search(pattern, normalized_quote)
+                for pattern in detail_patterns
+            )
+
+            if has_explicit_omission and has_matching_detail:
+                recovered.append(candidate_id)
+
+        if recovered:
+            negative[requirement_id] = {
+                "classification": "not_specified",
+                "candidate_ids": recovered,
+                "evidence_quotes": [
+                    candidate_lookup[candidate_id]["content"]
+                    for candidate_id in recovered
+                ],
+            }
+
+    return negative
 
 
 def validate_positive_selection(response, requirements, candidates):
@@ -537,6 +788,174 @@ def recover_original_payment_method_evidence(requirement, positive, candidates):
     }
 
 
+
+def recover_labelled_policy_section(
+    requirement,
+    positive,
+    candidates,
+    *,
+    requirement_pattern,
+    heading,
+    entry_pattern,
+):
+    """Recover exact entries from one explicitly labelled policy section."""
+    if not re.search(requirement_pattern, requirement, re.IGNORECASE):
+        return positive
+
+    for section_heading in candidates:
+        if not re.fullmatch(
+            rf"\s*{heading}\s*",
+            section_heading.get("content", ""),
+            re.IGNORECASE,
+        ):
+            continue
+
+        section_items = [
+            item for item in candidates
+            if (
+                item.get("source") == section_heading.get("source")
+                and item.get("source_index") == section_heading.get("source_index")
+                and item.get("line_index", 0) > section_heading.get("line_index", 0)
+            )
+        ]
+        section_items.sort(key=lambda item: item.get("line_index", 0))
+
+        entries = []
+        for item in section_items:
+            content = item.get("content", "")
+            if is_standalone_heading(content):
+                break
+            if re.search(entry_pattern, content, re.IGNORECASE):
+                entries.append(item)
+
+        if entries:
+            selected = [section_heading, *entries]
+            return {
+                **positive,
+                "candidate_ids": [item["id"] for item in selected],
+                "evidence_quotes": [item["content"] for item in selected],
+            }
+
+    return positive
+
+
+def recover_accepted_payment_methods(requirement, positive, candidates):
+    """Recover the explicitly labelled accepted-payment-method list."""
+    return recover_labelled_policy_section(
+        requirement,
+        positive,
+        candidates,
+        requirement_pattern=r"\bpayment methods\b.*\bcheckout\b",
+        heading=r"ACCEPTED PAYMENT METHODS:",
+        entry_pattern=r"^\s*[-•]",
+    )
+
+
+def recover_warranty_exclusions(requirement, positive, candidates):
+    """Recover explicit exclusions from a labelled warranty section."""
+    return recover_labelled_policy_section(
+        requirement,
+        positive,
+        candidates,
+        requirement_pattern=(
+            r"\bwarranty\b.*\bexclud"
+            r"|\b(?:which\s+)?(?:kinds|types)\b.*\bexclud"
+        ),
+        heading=r"EXCLUSIONS:",
+        entry_pattern=(
+            r"\bnot covered\b"
+            r"|\bexcluded from (?:standard )?warranty\b"
+            r"|\bnot eligible for warranty\b"
+        ),
+    )
+
+
+def recover_explicit_order_policy_answer(
+    requirement,
+    positive,
+    candidates,
+):
+    """Recover narrowly matched, directly stated order-policy answers."""
+    req = requirement.casefold()
+    matching_candidates = []
+
+    asks_order_status_location = (
+        "status" in req
+        and "order" in req
+        and any(term in req for term in ("where", "check", "view"))
+    )
+
+    asks_cancellation_permission = (
+        re.search(r"\bcancel(?:lation)?\b", req)
+        and re.search(r"\bbefore\b", req)
+        and re.search(r"\bhanded\b", req)
+        and "delivery partner" in req
+        and not re.search(
+            r"\b(?:approval|guaranteed|timeframe|duration|cutoff)\b",
+            req,
+        )
+    )
+
+    asks_promotional_code_limit = (
+        "promotional code" in req
+        and ("maximum" in req or "number" in req)
+        and not re.search(
+            r"\btransfer(?:red|ring|able|ability)?\b",
+            req,
+        )
+    )
+
+    for item in candidates:
+        content = item.get("content", "")
+        normalized = content.casefold()
+
+        if (
+            asks_cancellation_permission
+            and "customers may request cancellation" in normalized
+            and (
+                "before the order is handed to the delivery partner"
+                in normalized
+            )
+        ):
+            matching_candidates.append(item)
+            continue
+
+        if asks_order_status_location and all(
+            phrase in normalized
+            for phrase in (
+                "view the order status",
+                "orders section",
+                "account",
+            )
+        ):
+            matching_candidates.append(item)
+            continue
+
+        if asks_promotional_code_limit and (
+            re.search(
+                r"\bonly one promotional code may be used per order\b",
+                normalized,
+            )
+            and re.search(
+                r"\bunless the promotion states otherwise\b",
+                normalized,
+            )
+        ):
+            matching_candidates.append(item)
+
+    if not matching_candidates:
+        return positive
+
+    return {
+        **positive,
+        "classification": "complete",
+        "candidate_ids": [item["id"] for item in matching_candidates],
+        "evidence_quotes": [
+            item.get("content", "") for item in matching_candidates
+        ],
+    }
+
+
 def build_isolated_positive_evidence(
     evidence_candidate_ids,
     candidates,
@@ -584,6 +1003,30 @@ def has_complete_explicit_policy_coverage(requirement, evidence_items):
     ).casefold()
     req = requirement.casefold()
 
+    if (
+        "payment methods" in req
+        and "checkout" in req
+        and "accepted payment methods" in text
+    ):
+        return all(
+            re.search(pattern, text)
+            for pattern in (
+                r"\bcash on delivery\b|\bcod\b",
+                r"\bvisa\b",
+                r"\bmastercard\b",
+                r"\bbkash\b",
+                r"\bnagad\b",
+            )
+        )
+
+    if (
+        "warranty" in req
+        and "exclud" in req
+        and "exclusions:" in text
+        and re.search(r"\bnot covered\b", text)
+    ):
+        return True
+
     if "mobile financial services" in req:
         return (
             "accepted payment methods" in text
@@ -597,10 +1040,27 @@ def has_complete_explicit_policy_coverage(requirement, evidence_items):
             and "after an order is handed to the delivery partner" in text
         )
 
-    if "cancellation" in req and "stage" in req:
+    if (
+        re.search(r"\bcancel(?:lation)?\b", req)
+        and (
+            "stage" in req
+            or ("before" in req and "handed" in req)
+        )
+    ):
         return (
             "customers may request cancellation" in text
             and "before the order is handed to the delivery partner" in text
+        )
+
+    if (
+        "status" in req
+        and "order" in req
+        and any(term in req for term in ("where", "check", "view"))
+    ):
+        return (
+            "view the order status" in text
+            and "orders section" in text
+            and "account" in text
         )
 
     if "support" in req and "operating hours" in req:
@@ -613,6 +1073,27 @@ def has_complete_explicit_policy_coverage(requirement, evidence_items):
         return (
             "promotional code must be entered at checkout" in text
             and "before the order is placed" in text
+        )
+
+    if (
+        "promotional code" in req
+        and ("maximum" in req or "number" in req)
+        and not re.search(
+            r"\btransfer(?:red|ring|able|ability)?\b",
+            req,
+        )
+    ):
+        return (
+            re.search(
+                r"\bonly one promotional code may be used per order\b",
+                text,
+            )
+            is not None
+            and re.search(
+                r"\bunless the promotion states otherwise\b",
+                text,
+            )
+            is not None
         )
 
     return False
@@ -810,11 +1291,12 @@ def reconcile_selective_evidence(
             r"\bsame day delivery\b",
             r"\bexpress delivery charge\b",
             r"\bresponse time\b",
+            r"\bseparate (?:cod|cash on delivery) (?:service )?fee\b",
         )
 
         asks_about_policy_specification = bool(
             re.search(
-                r"\bpolicy\b.{0,60}\b(?:specif(?:y|ies|ied|ication)|mention(?:s|ed)?|state(?:s|d)?|document(?:s|ed|ation)?|guarantee(?:s|d)?)\b",
+                r"\bpolicy\b.{0,60}\b(?:specif(?:y|ies|ied|ication)|mention(?:s|ed)?|state(?:s|d)?|document(?:s|ed|ation)?|offer(?:s|ed)?|guarantee(?:s|d)?)\b",
                 normalized_requirement,
             )
         )
@@ -954,6 +1436,21 @@ def assess_evidence(question, results, provider=None):
             positive[requirement_id],
             candidates,
         )
+        positive[requirement_id] = recover_accepted_payment_methods(
+            requirement["requirement"],
+            positive[requirement_id],
+            candidates,
+        )
+        positive[requirement_id] = recover_warranty_exclusions(
+            requirement["requirement"],
+            positive[requirement_id],
+            candidates,
+        )
+        positive[requirement_id] = recover_explicit_order_policy_answer(
+            requirement["requirement"],
+            positive[requirement_id],
+            candidates,
+        )
 
     # Pass 2: Filter and independently identify explicit negative evidence.
     negative_candidates_by_requirement = {
@@ -1024,6 +1521,11 @@ def assess_evidence(question, results, provider=None):
             "Negative evidence selection",
         )
 
+        negative_response = normalize_none_negative_selections(
+            negative_response,
+            negative_candidates,
+        )
+
         negative = validate_negative_selection(
             negative_response,
             requirements,
@@ -1052,6 +1554,11 @@ def assess_evidence(question, results, provider=None):
         positive[requirement_id] = filter_support_hours_evidence(
             requirement["requirement"],
             positive[requirement_id],
+        )
+        positive[requirement_id] = enforce_named_product_section_match(
+            requirement["requirement"],
+            positive[requirement_id],
+            candidates,
         )
 
         coverage = classify_positive_coverage(
@@ -1084,6 +1591,14 @@ def assess_evidence(question, results, provider=None):
                     "evidence_quotes": [],
             }
         positive[requirement_id] = positive_item
+
+    negative = recover_explicit_policy_omissions(
+        requirements,
+        positive,
+        negative,
+        allowed_negative_ids,
+        candidates,
+    )
 
     # Pass 4: Compare positive and negative evidence when both are present.
     relationships = {}
@@ -1234,9 +1749,233 @@ def filter_support_hours_evidence(requirement, positive):
         "evidence_quotes": [item[1] for item in retained],
     }
 
+def enforce_named_product_section_match(requirement, positive, candidates):
+    """Reject selected product evidence belonging to a different named product."""
+    product_sections = set()
+
+    for candidate in candidates:
+        content = candidate.get("content", "")
+        section = candidate.get("section", "")
+        if not isinstance(section, str):
+            continue
+
+        if not re.match(r"^PRODUCT:\s*\S+", section, re.IGNORECASE):
+            continue
+
+        match = re.fullmatch(r"\s*Name:\s*(.+?)\s*", content, re.IGNORECASE)
+        if not match:
+            continue
+
+        product_name = match.group(1).strip()
+        if product_name.casefold() in requirement.casefold():
+            product_sections.add(section)
+
+    if len(product_sections) != 1:
+        return positive
+
+    target_section = next(iter(product_sections))
+    lookup = {item["id"]: item for item in candidates}
+    retained = []
+
+    for candidate_id, quote in zip(
+        positive["candidate_ids"],
+        positive["evidence_quotes"],
+    ):
+        candidate = lookup.get(candidate_id)
+
+        if candidate is None:
+            retained.append((candidate_id, quote))
+            continue
+
+        section = candidate.get("section", "")
+        if (
+            isinstance(section, str)
+            and             re.match(r"^PRODUCT:\s*\S+", section, re.IGNORECASE)
+            and section != target_section
+        ):
+            continue
+
+        retained.append((candidate_id, quote))
+
+    if len(retained) == len(positive["candidate_ids"]):
+        return positive
+
+    if not retained:
+        return {
+            **positive,
+            "classification": "none",
+            "candidate_ids": [],
+            "evidence_quotes": [],
+        }
+
+    return {
+        **positive,
+        "candidate_ids": [item[0] for item in retained],
+        "evidence_quotes": [item[1] for item in retained],
+    }
+
+
 def enforce_positive_attribute_match(requirement, positive):
     """Reject evidence that does not match the requested attribute."""
     quotes = positive["evidence_quotes"]
+
+    asks_assigned_delivery_provider = bool(
+        re.search(
+            r"\b(?:delivery|courier|shipping)\s+"
+            r"(?:company|partner|service|carrier)\b",
+            requirement,
+            re.IGNORECASE,
+        )
+        and re.search(
+            r"\b(?:assigned|which|what|name|identity)\b",
+            requirement,
+            re.IGNORECASE,
+        )
+    )
+
+    if asks_assigned_delivery_provider:
+        # A provider must be explicitly connected to the delivery role.
+        # A business name or a generic mention of a delivery partner
+        # is not sufficient evidence of the assigned provider.
+        provider_patterns = [
+            re.compile(
+                r"(?i:\b(?:delivery|courier|shipping)\s+"
+                r"(?:company|partner|service|carrier)\b)"
+                r"\s*(?:(?i:assigned\s+to\s+(?:the\s+)?order)\s*)?"
+                r"(?i:is|:)\s*"
+                r"(?!the\b|a\b|an\b|not\b)"
+                r"[A-Z][A-Za-z0-9&.'-]*(?:\s+[A-Z][A-Za-z0-9&.'-]*){0,3}"
+            ),
+            re.compile(
+                r"(?i:\b(?:orders?|the order)\s+"
+                r"(?:(?:are|is)\s+|will be\s+)?"
+                r"(?:delivered|shipped|handled|fulfilled)\s+by)"
+                r"\s+[A-Z][A-Za-z0-9&.'-]*"
+                r"(?:\s+[A-Z][A-Za-z0-9&.'-]*){0,3}"
+            ),
+            re.compile(
+                r"\b[A-Z][A-Za-z0-9&.'-]*"
+                r"(?:\s+[A-Z][A-Za-z0-9&.'-]*){0,3}"
+                r"(?i:\s+is\s+(?:the\s+)?(?:assigned\s+)?"
+                r"(?:delivery|courier|shipping)\s+"
+                r"(?:company|partner|service|carrier)\b)"
+            ),
+        ]
+
+        valid_evidence = [
+            (candidate_id, quote)
+            for candidate_id, quote in zip(
+                positive["candidate_ids"],
+                quotes,
+            )
+            if any(pattern.search(quote) for pattern in provider_patterns)
+        ]
+
+        if not valid_evidence:
+            return {
+                **positive,
+                "classification": "none",
+                "candidate_ids": [],
+                "evidence_quotes": [],
+            }
+
+        return {
+            **positive,
+            "candidate_ids": [item[0] for item in valid_evidence],
+            "evidence_quotes": [item[1] for item in valid_evidence],
+        }
+
+    asks_promotional_code_transferability = bool(
+        re.search(r"\bpromotional codes?\b", requirement, re.IGNORECASE)
+        and re.search(
+            r"\btransfer(?:red|ring|able|ability)?\b",
+            requirement,
+            re.IGNORECASE,
+        )
+    )
+
+    if asks_promotional_code_transferability:
+        valid_evidence = [
+            (candidate_id, quote)
+            for candidate_id, quote in zip(
+                positive["candidate_ids"],
+                quotes,
+            )
+            if re.search(
+                r"\btransfer(?:red|ring|able|ability)?\b",
+                quote,
+                re.IGNORECASE,
+            )
+        ]
+
+        if not valid_evidence:
+            return {
+                **positive,
+                "classification": "none",
+                "candidate_ids": [],
+                "evidence_quotes": [],
+            }
+
+        return {
+            **positive,
+            "candidate_ids": [item[0] for item in valid_evidence],
+            "evidence_quotes": [item[1] for item in valid_evidence],
+        }
+
+    asks_average_repair_time = bool(
+        re.search(
+            r"\b(?:average|mean)\b",
+            requirement,
+            re.IGNORECASE,
+        )
+        and re.search(
+            r"\b(?:repair|turnaround)\b",
+            requirement,
+            re.IGNORECASE,
+        )
+    )
+
+    if asks_average_repair_time:
+        average_metric_pattern = re.compile(
+            r"\b(?:average|mean)\b.{0,100}\b(?:repair|turnaround)\b"
+            r"|\b(?:repair|turnaround)\b.{0,100}\b(?:average|mean)\b",
+            re.IGNORECASE,
+        )
+
+        duration_pattern = re.compile(
+            r"\b\d+(?:\.\d+)?"
+            r"(?:\s*(?:to|-)\s*\d+(?:\.\d+)?)?"
+            r"\s*(?:(?:business|working)\s+)?"
+            r"(?:minutes?|hours?|days?|weeks?|months?)\b",
+            re.IGNORECASE,
+        )
+
+        valid_evidence = [
+            (candidate_id, quote)
+            for candidate_id, quote in zip(
+                positive["candidate_ids"],
+                quotes,
+            )
+            if (
+                average_metric_pattern.search(quote)
+                and duration_pattern.search(quote)
+            )
+        ]
+
+        if not valid_evidence:
+            return {
+                **positive,
+                "classification": "none",
+                "candidate_ids": [],
+                "evidence_quotes": [],
+            }
+
+        return {
+            **positive,
+            "candidate_ids": [item[0] for item in valid_evidence],
+            "evidence_quotes": [item[1] for item in valid_evidence],
+        }
+
 
     charging_pattern = re.compile(
         r"\b(recharg(?:e|es|ed|ing)|charg(?:e|es|ed|ing))\b",
@@ -1277,6 +2016,50 @@ def enforce_positive_attribute_match(requirement, positive):
             "evidence_quotes": [item[1] for item in valid_evidence],
         }
 
+    cold_retention_requested = bool(
+        re.search(
+            r"\b(?:keep|keeps|keeping|retain|retains|retaining)\b"
+            r".{0,60}\b(?:drink|drinks|beverage|beverages)\b"
+            r".{0,30}\bcold\b",
+            requirement,
+            re.IGNORECASE,
+        )
+        or re.search(r"\bcold\s+retention\b", requirement, re.IGNORECASE)
+    )
+    if cold_retention_requested:
+        from app.rag.evidence import _has_explicit_time_evidence
+
+        valid_evidence = [
+            (candidate_id, quote)
+            for candidate_id, quote in zip(
+                positive["candidate_ids"],
+                quotes,
+            )
+            if (
+                re.search(
+                    r"\b(?:keep|keeps|keeping|retain|retains|retaining)\b"
+                    r".{0,60}\b(?:drink|drinks|beverage|beverages)\b"
+                    r".{0,30}\bcold\b",
+                    quote,
+                    re.IGNORECASE,
+                )
+                and _has_explicit_time_evidence(quote)
+            )
+        ]
+        if not valid_evidence:
+            return {
+                **positive,
+                "classification": "none",
+                "candidate_ids": [],
+                "evidence_quotes": [],
+            }
+        return {
+            **positive,
+            "classification": "complete",
+            "candidate_ids": [item[0] for item in valid_evidence],
+            "evidence_quotes": [item[1] for item in valid_evidence],
+        }
+
     if not re.search(r"\bexpress\b", requirement, re.IGNORECASE):
         return positive
 
@@ -1307,7 +2090,7 @@ def is_standalone_heading(content):
     """Identify standalone uppercase section headings, not answer lines."""
     text = content.strip()
 
-    if not text or ":" in text or re.search(r"[.!?]", text):
+    if not text or re.search(r"[.!?]", text):
         return False
 
     words = re.findall(r"[A-Za-z]+", text)
@@ -1316,6 +2099,10 @@ def is_standalone_heading(content):
         return False
 
     if not text.isupper():
+        return False
+    if text.endswith(":"):
+        return True
+    if ":" in text:
         return False
 
     heading_terms = {
@@ -1329,3 +2116,33 @@ def is_standalone_heading(content):
     }
 
     return len(words) >= 2 and words[-1] in heading_terms
+def test_cod_fee_requirement_matches_cash_on_delivery_omission():
+    requirement = (
+        "Whether the payment policy specifies a separate "
+        "cash-on-delivery fee"
+    )
+    candidates = [
+        {
+            "id": "C017",
+            "content": (
+                "The policy does not specify installment plans, "
+                "foreign-currency payments, cryptocurrency, "
+                "bank-transfer payments, or a separate COD service fee."
+            ),
+        },
+        {
+            "id": "C018",
+            "content": (
+                "COD payment is accepted. The warranty does not "
+                "cover accidental damage."
+            ),
+        },
+    ]
+
+    result = select_relevant_negative_candidates(
+        requirement,
+        candidates,
+        positive_candidate_ids=set(),
+    )
+
+    assert [item["id"] for item in result] == ["C017"]

@@ -4,6 +4,21 @@ from app.rag.evidence_two_pass_v6 import validate_positive_selection
 import json
 
 from app.rag.evidence_two_pass_v6 import classify_positive_coverage
+from app.rag.evidence_two_pass_v6 import V6_REQUIREMENT_EXTRACTION_PROMPT
+
+
+def test_v6_requirement_extraction_prompt_preserves_process_question_intent():
+    prompt = V6_REQUIREMENT_EXTRACTION_PROMPT
+
+    assert "what must happen before X" in prompt
+    assert "required event, action, or condition" in prompt
+    assert "one possible mechanism" in prompt
+    assert "verification or" in prompt
+    assert "The required condition before order dispatch" in prompt
+    assert (
+        "Whether online payment verification has been completed "
+        "before dispatch"
+    ) in prompt
 
 
 class FakeProvider:
@@ -59,6 +74,77 @@ from app.rag.evidence_two_pass_v6 import (
     enforce_positive_attribute_match,
     enforce_temporal_positive_coverage,
 )
+
+
+def test_delivery_company_name_alone_does_not_identify_assigned_provider():
+    requirement = (
+        "Which delivery company is assigned to an order"
+    )
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C021"],
+        "evidence_quotes": ["MORROW MARKET"],
+    }
+
+    result = enforce_positive_attribute_match(requirement, positive)
+
+    assert result["classification"] == "none"
+    assert result["candidate_ids"] == []
+    assert result["evidence_quotes"] == []
+
+
+def test_generic_delivery_partner_mention_does_not_identify_provider():
+    requirement = (
+        "Which delivery company is assigned to an order"
+    )
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C_DELIVERY"],
+        "evidence_quotes": [
+            "Customers receive a notification when an order is "
+            "handed to the delivery partner."
+        ],
+    }
+
+    result = enforce_positive_attribute_match(requirement, positive)
+
+    assert result["classification"] == "none"
+    assert result["candidate_ids"] == []
+    assert result["evidence_quotes"] == []
+
+
+def test_explicitly_named_delivery_partner_is_preserved():
+    requirement = (
+        "Which delivery company is assigned to an order"
+    )
+    quote = "The delivery partner assigned to the order is FastShip."
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C_PROVIDER"],
+        "evidence_quotes": [quote],
+    }
+
+    result = enforce_positive_attribute_match(requirement, positive)
+
+    assert result["candidate_ids"] == ["C_PROVIDER"]
+    assert result["evidence_quotes"] == [quote]
+
+
+def test_explicit_delivered_by_company_is_preserved():
+    requirement = (
+        "Which delivery company is assigned to an order"
+    )
+    quote = "Orders are delivered by FastShip."
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C_PROVIDER"],
+        "evidence_quotes": [quote],
+    }
+
+    result = enforce_positive_attribute_match(requirement, positive)
+
+    assert result["candidate_ids"] == ["C_PROVIDER"]
+    assert result["evidence_quotes"] == [quote]
 
 
 def test_reporting_timeframe_uses_direct_48_hour_evidence():
@@ -471,6 +557,26 @@ def test_explicit_policy_coverage_recognizes_five_direct_answers():
         assert result == "complete", requirement
         assert provider.calls == [], requirement
 
+def test_normal_promotional_code_limit_is_complete_with_exception_preserved():
+    from app.rag.evidence_two_pass_v6 import has_complete_explicit_policy_coverage
+
+    requirement = (
+        "The maximum number of promotional codes that may be applied to one order"
+    )
+    evidence = [
+        {
+            "id": "C008",
+            "source": "policy.txt",
+            "section": None,
+            "line_index": 8,
+            "content": (
+                "Unless the promotion states otherwise, only one "
+                "promotional code may be used per order."
+            ),
+        }
+    ]
+
+    assert has_complete_explicit_policy_coverage(requirement, evidence)
 
 def test_incomplete_mobile_payment_evidence_uses_classifier():
     provider = FakeProvider()
@@ -1007,3 +1113,852 @@ def test_policy_omission_does_not_establish_feature_availability():
 
     result = reconcile_selective_evidence(requirements, positive, negative)
     assert result[0]["status"] == "unsupported"
+
+
+def test_standalone_uppercase_colon_headings_are_rejected():
+
+    from app.rag.evidence_two_pass_v6 import is_standalone_heading
+
+    assert is_standalone_heading("ACCEPTED PAYMENT METHODS:")
+    assert is_standalone_heading("EXCLUSIONS:")
+
+
+def test_uppercase_answer_bearing_line_is_not_a_heading():
+
+    from app.rag.evidence_two_pass_v6 import is_standalone_heading
+
+    assert not is_standalone_heading("DELIVERY STATUS: DELAYED")
+    assert not is_standalone_heading("Stock Status: In Stock")
+
+
+def test_explicitly_unspecified_cod_fee_resolves_requirement():
+
+    _assert_explicit_policy_omission_is_supported(
+        "Whether the payment policy specifies a separate cash-on-delivery fee",
+        "The policy does not specify installment plans, foreign-currency "
+        "payments, cryptocurrency, bank-transfer payments, or a separate "
+        "COD service fee.",
+    )
+
+
+def test_policy_offer_wording_matches_explicit_instalment_omission():
+
+    _assert_explicit_policy_omission_is_supported(
+        "Whether the payment policy offers instalment plans",
+        "The policy does not specify installment plans.",
+    )
+
+
+def test_recover_accepted_payment_methods_from_labelled_section():
+    from app.rag.evidence_two_pass_v6 import recover_accepted_payment_methods
+
+    candidates = [
+        {"id": "C004", "source": "payment.txt", "source_index": 1, "line_index": 5, "content": "ACCEPTED PAYMENT METHODS:"},
+        {"id": "C005", "source": "payment.txt", "source_index": 1, "line_index": 6, "content": "- Cash on delivery (COD)."},
+        {"id": "C006", "source": "payment.txt", "source_index": 1, "line_index": 7, "content": "- Visa and Mastercard credit or debit cards."},
+        {"id": "C007", "source": "payment.txt", "source_index": 1, "line_index": 8, "content": "- bKash."},
+        {"id": "C008", "source": "payment.txt", "source_index": 1, "line_index": 9, "content": "- Nagad."},
+        {"id": "C009", "source": "payment.txt", "source_index": 1, "line_index": 10, "content": "ONLINE PAYMENTS:"},
+        {"id": "C010", "source": "payment.txt", "source_index": 1, "line_index": 11, "content": "- Payment confirmation is required."},
+    ]
+    positive = {
+        "classification": "none",
+        "candidate_ids": [],
+        "evidence_quotes": [],
+    }
+
+    result = recover_accepted_payment_methods(
+        "Payment methods listed as available at checkout",
+        positive,
+        candidates,
+    )
+
+    assert result["candidate_ids"] == ["C004", "C005", "C006", "C007", "C008"]
+    assert result["evidence_quotes"] == [
+        item["content"] for item in candidates[:5]
+    ]
+
+
+def test_recover_warranty_exclusions_preserves_qualifications():
+    from app.rag.evidence_two_pass_v6 import recover_warranty_exclusions
+
+    candidates = [
+        {"id": "C018", "source": "warranty.txt", "source_index": 2, "line_index": 15, "content": "EXCLUSIONS:"},
+        {"id": "C019", "source": "warranty.txt", "source_index": 2, "line_index": 16, "content": "- Accidental damage, liquid damage, unauthorized repairs, and normal cosmetic wear are not covered."},
+        {"id": "C020", "source": "warranty.txt", "source_index": 2, "line_index": 17, "content": "- Consumable accessories are not covered unless a product listing explicitly says otherwise."},
+        {"id": "C021", "source": "warranty.txt", "source_index": 2, "line_index": 18, "content": "COVERED ISSUES:"},
+        {"id": "C022", "source": "warranty.txt", "source_index": 2, "line_index": 19, "content": "- Manufacturing defects are covered."},
+    ]
+    positive = {
+        "classification": "none",
+        "candidate_ids": [],
+        "evidence_quotes": [],
+    }
+
+    result = recover_warranty_exclusions(
+        "Which kinds of product issues are excluded from standard warranty coverage",
+        positive,
+        candidates,
+    )
+
+    assert result["candidate_ids"] == ["C018", "C019", "C020"]
+    assert result["evidence_quotes"] == [
+        item["content"] for item in candidates[:3]
+    ]
+    assert "unless a product listing explicitly says otherwise" in result["evidence_quotes"][2]
+
+
+def test_labelled_policy_recoveries_ignore_unrelated_requirements():
+    from app.rag.evidence_two_pass_v6 import (
+        recover_accepted_payment_methods,
+        recover_warranty_exclusions,
+    )
+
+    candidates = [
+        {"id": "C001", "source": "policy.txt", "source_index": 1, "line_index": 1, "content": "ACCEPTED PAYMENT METHODS:"},
+        {"id": "C002", "source": "policy.txt", "source_index": 1, "line_index": 2, "content": "- bKash."},
+    ]
+    positive = {
+        "classification": "none",
+        "candidate_ids": [],
+        "evidence_quotes": [],
+    }
+
+    assert recover_accepted_payment_methods(
+        "What is the delivery timeframe?", positive, candidates
+    ) == positive
+
+    assert recover_warranty_exclusions(
+        "What is the delivery timeframe?", positive, candidates
+    ) == positive
+
+
+def test_labelled_policy_sections_receive_complete_coverage():
+    from app.rag.evidence_two_pass_v6 import has_complete_explicit_policy_coverage
+
+    payment_evidence = [
+        {"content": "ACCEPTED PAYMENT METHODS:"},
+        {"content": "- Cash on delivery (COD)."},
+        {"content": "- Visa and Mastercard credit or debit cards."},
+        {"content": "- bKash."},
+        {"content": "- Nagad."},
+    ]
+    warranty_evidence = [
+        {"content": "EXCLUSIONS:"},
+        {"content": "- Accidental damage, liquid damage, unauthorized repairs, and normal cosmetic wear are not covered."},
+        {"content": "- Consumable accessories are not covered unless a product listing explicitly says otherwise."},
+    ]
+
+    assert has_complete_explicit_policy_coverage(
+        "Payment methods listed as available at checkout",
+        payment_evidence,
+    )
+    assert has_complete_explicit_policy_coverage(
+        "Which kinds of product issues are excluded from standard warranty coverage",
+        warranty_evidence,
+    )
+
+def test_partial_accepted_payment_methods_do_not_receive_complete_coverage():
+    from app.rag.evidence_two_pass_v6 import has_complete_explicit_policy_coverage
+
+    partial_evidence = [
+        {"content": "ACCEPTED PAYMENT METHODS:"},
+        {"content": "- Cash on delivery (COD)."},
+    ]
+
+    assert not has_complete_explicit_policy_coverage(
+        "Payment methods listed as available at checkout",
+        partial_evidence,
+    )
+
+
+def test_cod_fee_requirement_matches_cash_on_delivery_omission():
+    requirement = (
+        "Whether the payment policy specifies a separate "
+        "cash-on-delivery fee"
+    )
+    candidates = [
+        {
+            "id": "C017",
+            "content": (
+                "The policy does not specify installment plans, "
+                "foreign-currency payments, cryptocurrency, "
+                "bank-transfer payments, or a separate COD service fee."
+            ),
+        },
+        {
+            "id": "C018",
+            "content": (
+                "COD payment is accepted. The warranty does not "
+                "cover accidental damage."
+            ),
+        },
+    ]
+
+    result = select_relevant_negative_candidates(
+        requirement,
+        candidates,
+        positive_candidate_ids=set(),
+    )
+
+    assert [item["id"] for item in result] == ["C017"]
+
+
+
+def test_v6_extraction_prompt_preserves_question_scope_and_clauses():
+    from app.rag.evidence_two_pass_v6 import V6_REQUIREMENT_EXTRACTION_PROMPT
+
+    prompt = V6_REQUIREMENT_EXTRACTION_PROMPT.lower()
+
+    assert "rewrite each question as a concise declarative description" in prompt
+    assert "directly traceable to the" in prompt
+    assert "preserve qualifiers in the question" in prompt
+    assert "do not split one requested fact" in prompt
+    assert "do not use retrieved documents" in prompt
+
+
+def test_positive_selection_distinguishes_contact_channels_from_hours():
+    from app.rag.evidence_two_pass_v6 import POSITIVE_SELECTION_PROMPT
+
+    prompt = " ".join(POSITIVE_SELECTION_PROMPT.lower().split())
+
+    assert "which channels or methods customers can" in prompt
+    assert "do not select support operating hours" in prompt
+    assert "when support is available" in prompt
+    assert "schedule evidence remains relevant" in prompt
+
+
+def test_named_product_section_match_rejects_evidence_from_another_product():
+    from app.rag.evidence_two_pass_v6 import (
+        enforce_named_product_section_match,
+    )
+
+    candidates = [
+        {
+            "id": "C003",
+            "source": "products/product_catalog.txt",
+            "section": "PRODUCT: MM-BTL-550",
+            "content": "Name: Insulated Steel Bottle",
+        },
+        {
+            "id": "C045",
+            "source": "products/product_catalog.txt",
+            "section": "PRODUCT: MM-LMP-440",
+            "content": "Battery Life: Up to 8 hours on the lowest brightness setting.",
+        },
+    ]
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C045"],
+        "evidence_quotes": [candidates[1]["content"]],
+    }
+
+    result = enforce_named_product_section_match(
+        "The duration in hours the Insulated Steel Bottle keeps a drink cold",
+        positive,
+        candidates,
+    )
+
+    assert result["classification"] == "none"
+    assert result["candidate_ids"] == []
+    assert result["evidence_quotes"] == []
+
+
+def test_named_product_section_match_preserves_matching_product_evidence():
+    from app.rag.evidence_two_pass_v6 import (
+        enforce_named_product_section_match,
+    )
+
+    candidates = [
+        {
+            "id": "C003",
+            "source": "products/product_catalog.txt",
+            "section": "PRODUCT: MM-BTL-550",
+            "content": "Name: Insulated Steel Bottle",
+        },
+        {
+            "id": "C006",
+            "source": "products/product_catalog.txt",
+            "section": "PRODUCT: MM-BTL-550",
+            "content": "Description: Stainless steel bottle with a 600ml capacity.",
+        },
+        {
+            "id": "C045",
+            "source": "products/product_catalog.txt",
+            "section": "PRODUCT: MM-LMP-440",
+            "content": "Battery Life: Up to 8 hours.",
+        },
+    ]
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C006"],
+        "evidence_quotes": [candidates[1]["content"]],
+    }
+
+    result = enforce_named_product_section_match(
+        "The capacity of the Insulated Steel Bottle",
+        positive,
+        candidates,
+    )
+
+    assert result == positive
+
+
+def test_named_product_section_match_ignores_missing_or_null_section_metadata():
+    from app.rag.evidence_two_pass_v6 import (
+        enforce_named_product_section_match,
+    )
+
+    candidates = [
+        {
+            "id": "C003",
+            "section": "PRODUCT: MM-BTL-550",
+            "content": "Name: Insulated Steel Bottle",
+        },
+        {
+            "id": "C006",
+            "section": None,
+            "content": "Keeps beverages cold for up to 12 hours.",
+        },
+        {
+            "id": "C007",
+            "content": "Stainless steel construction.",
+        },
+    ]
+
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C006", "C007"],
+        "evidence_quotes": [
+            candidates[1]["content"],
+            candidates[2]["content"],
+        ],
+    }
+
+    result = enforce_named_product_section_match(
+        "The capacity of the Insulated Steel Bottle",
+        positive,
+        candidates,
+    )
+
+    assert result == positive
+
+
+def test_cold_retention_requirement_rejects_battery_life_evidence():
+    from app.rag.evidence_two_pass_v6 import enforce_positive_attribute_match
+
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C045"],
+        "evidence_quotes": [
+            "Battery Life: Up to 8 hours on the lowest brightness setting."
+        ],
+    }
+
+    result = enforce_positive_attribute_match(
+        "The duration in hours the Insulated Steel Bottle keeps a drink cold",
+        positive,
+    )
+
+    assert result["classification"] == "none"
+    assert result["candidate_ids"] == []
+    assert result["evidence_quotes"] == []
+
+
+def test_cold_retention_requirement_accepts_explicit_cold_duration():
+    from app.rag.evidence_two_pass_v6 import enforce_positive_attribute_match
+
+    quote = "Keeps beverages cold for up to 12 hours."
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C046"],
+        "evidence_quotes": [quote],
+    }
+
+    result = enforce_positive_attribute_match(
+        "The duration in hours the Insulated Steel Bottle keeps a drink cold",
+        positive,
+    )
+
+    assert result["classification"] == "complete"
+    assert result["candidate_ids"] == ["C046"]
+    assert result["evidence_quotes"] == [quote]
+
+def test_cancellation_permission_omission_is_filtered():
+    requirement = (
+        "What steps may a customer take to cancel an order "
+        "before it is handed to the delivery partner"
+    )
+    candidates = [{
+        "id": "C019",
+        "content": (
+            "The policy does not specify a guaranteed cancellation "
+            "approval time, a dispatch cutoff hour, or the ability "
+            "to edit an order after it has been handed to the "
+            "delivery partner."
+        ),
+    }]
+    result = select_relevant_negative_candidates(
+        requirement, candidates, positive_candidate_ids=set()
+    )
+    assert result == []
+
+
+def test_cancellation_approval_omission_is_retained_when_asked():
+    requirement = (
+        "Whether the policy specifies a guaranteed cancellation approval time"
+    )
+    candidates = [{
+        "id": "C019",
+        "content": (
+            "The policy does not specify a guaranteed cancellation "
+            "approval time, a dispatch cutoff hour, or the ability "
+            "to edit an order after it has been handed to the "
+            "delivery partner."
+        ),
+    }]
+    result = select_relevant_negative_candidates(
+        requirement, candidates, positive_candidate_ids=set()
+    )
+    assert [item["id"] for item in result] == ["C019"]
+
+
+def test_cancel_before_handover_requirement_gets_complete_coverage():
+    from app.rag.evidence_two_pass_v6 import (
+        has_complete_explicit_policy_coverage,
+    )
+    requirement = (
+        "What steps may a customer take to cancel an order "
+        "before it is handed to the delivery partner"
+    )
+    evidence = [{
+        "content": (
+            "Customers may request cancellation before the order "
+            "is handed to the delivery partner."
+        )
+    }]
+    assert has_complete_explicit_policy_coverage(requirement, evidence)
+
+
+def test_order_status_location_is_recovered_from_direct_candidate():
+    from app.rag.evidence_two_pass_v6 import (
+        recover_explicit_order_policy_answer,
+    )
+    requirement = "Where a customer can check the current status of an order"
+    positive = {
+        "classification": "none",
+        "candidate_ids": [],
+        "evidence_quotes": [],
+    }
+    candidates = [{
+        "id": "C_STATUS",
+        "content": (
+            "Customers can also view the order status from the "
+            "Orders section of their account."
+        ),
+    }]
+    result = recover_explicit_order_policy_answer(
+        requirement, positive, candidates
+    )
+    assert result["classification"] == "complete"
+    assert result["candidate_ids"] == ["C_STATUS"]
+    assert result["evidence_quotes"] == [candidates[0]["content"]]
+
+
+def test_promotional_code_limit_recovery_preserves_qualification():
+    from app.rag.evidence_two_pass_v6 import (
+        recover_explicit_order_policy_answer,
+        has_complete_explicit_policy_coverage,
+    )
+    requirement = (
+        "The maximum number of promotional codes that may normally "
+        "be applied to one order"
+    )
+    positive = {
+        "classification": "none",
+        "candidate_ids": [],
+        "evidence_quotes": [],
+    }
+    candidates = [{
+        "id": "C_PROMO",
+        "content": (
+            "Unless the promotion states otherwise, only one "
+            "promotional code may be used per order."
+        ),
+    }]
+    result = recover_explicit_order_policy_answer(
+        requirement, positive, candidates
+    )
+    assert result["classification"] == "complete"
+    assert result["candidate_ids"] == ["C_PROMO"]
+    assert has_complete_explicit_policy_coverage(
+        requirement,
+        [{"content": quote} for quote in result["evidence_quotes"]],
+    )
+
+
+def test_promotional_code_limit_recovery_rejects_unqualified_statement():
+    from app.rag.evidence_two_pass_v6 import (
+        recover_explicit_order_policy_answer,
+    )
+    requirement = (
+        "The maximum number of promotional codes that may normally "
+        "be applied to one order"
+    )
+    positive = {
+        "classification": "none",
+        "candidate_ids": [],
+        "evidence_quotes": [],
+    }
+    candidates = [{
+        "id": "C_PROMO",
+        "content": "Only one promotional code may be used per order.",
+    }]
+    result = recover_explicit_order_policy_answer(
+        requirement, positive, candidates
+    )
+    assert result["candidate_ids"] == []
+    assert result["classification"] == "none"
+
+def test_cancellation_permission_is_recovered_from_direct_candidate():
+    from app.rag.evidence_two_pass_v6 import (
+        recover_explicit_order_policy_answer,
+    )
+
+    requirement = (
+        "What steps may a customer take to cancel an order "
+        "before it is handed to the delivery partner"
+    )
+    quote = (
+        "Customers may request cancellation before the order "
+        "is handed to the delivery partner."
+    )
+    positive = {
+        "classification": "none",
+        "candidate_ids": [],
+        "evidence_quotes": [],
+    }
+    candidates = [{"id": "C_CANCEL", "content": quote}]
+
+    result = recover_explicit_order_policy_answer(
+        requirement, positive, candidates
+    )
+
+    assert result["classification"] == "complete"
+    assert result["candidate_ids"] == ["C_CANCEL"]
+    assert result["evidence_quotes"] == [quote]
+
+
+def test_cancellation_recovery_rejects_approval_time_omission():
+    from app.rag.evidence_two_pass_v6 import (
+        recover_explicit_order_policy_answer,
+    )
+
+    requirement = (
+        "What steps may a customer take to cancel an order "
+        "before it is handed to the delivery partner"
+    )
+    positive = {
+        "classification": "none",
+        "candidate_ids": [],
+        "evidence_quotes": [],
+    }
+    candidates = [{
+        "id": "C019",
+        "content": (
+            "The policy does not specify a guaranteed cancellation "
+            "approval time."
+        ),
+    }]
+
+    result = recover_explicit_order_policy_answer(
+        requirement, positive, candidates
+    )
+
+    assert result["classification"] == "none"
+    assert result["candidate_ids"] == []
+    assert result["evidence_quotes"] == []
+
+# V6 question-fidelity and evidence-attribute regression tests.
+
+def test_v6_prompt_separates_independently_answerable_facts():
+    prompt = V6_REQUIREMENT_EXTRACTION_PROMPT.lower()
+
+    assert "create a separate requirement" in prompt
+    assert "do not merge independently answerable questions" in prompt
+
+
+def test_warranty_exclusions_recover_types_wording_without_which():
+    from app.rag.evidence_two_pass_v6 import recover_warranty_exclusions
+
+    requirement = (
+        "The types of product issues excluded from standard warranty coverage"
+    )
+    candidates = [
+        {
+            "id": "C018",
+            "source": "warranty.txt",
+            "source_index": 2,
+            "line_index": 15,
+            "content": "EXCLUSIONS:",
+        },
+        {
+            "id": "C019",
+            "source": "warranty.txt",
+            "source_index": 2,
+            "line_index": 16,
+            "content": (
+                "- Accidental damage, liquid damage, unauthorized repairs, "
+                "and normal cosmetic wear are not covered."
+            ),
+        },
+        {
+            "id": "C020",
+            "source": "warranty.txt",
+            "source_index": 2,
+            "line_index": 17,
+            "content": (
+                "- Consumable accessories are not covered unless a product "
+                "listing explicitly says otherwise."
+            ),
+        },
+    ]
+    positive = {
+        "classification": "none",
+        "candidate_ids": [],
+        "evidence_quotes": [],
+    }
+
+    result = recover_warranty_exclusions(
+        requirement,
+        positive,
+        candidates,
+    )
+
+    assert result["candidate_ids"] == ["C018", "C019", "C020"]
+    assert result["evidence_quotes"] == [
+        item["content"] for item in candidates
+    ]
+
+
+def test_promo_code_limit_does_not_answer_transferability_clause():
+    from app.rag.evidence_two_pass_v6 import (
+        recover_explicit_order_policy_answer,
+        has_complete_explicit_policy_coverage,
+        enforce_positive_attribute_match,
+    )
+
+    requirement = (
+        "The maximum number of promotional codes that may be used per order, "
+        "and whether an unused promotional code can be transferred "
+        "to another customer"
+    )
+    quote = (
+        "Unless the promotion states otherwise, only one promotional "
+        "code may be used per order."
+    )
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C_PROMO"],
+        "evidence_quotes": [quote],
+    }
+    candidates = [{"id": "C_PROMO", "content": quote}]
+
+    recovered = recover_explicit_order_policy_answer(
+        requirement,
+        {
+            "classification": "none",
+            "candidate_ids": [],
+            "evidence_quotes": [],
+        },
+        candidates,
+    )
+
+    assert recovered["classification"] == "none"
+    assert recovered["candidate_ids"] == []
+
+    assert not has_complete_explicit_policy_coverage(
+        requirement,
+        [{"content": quote}],
+    )
+
+    filtered = enforce_positive_attribute_match(requirement, positive)
+
+    assert filtered["classification"] == "none"
+    assert filtered["candidate_ids"] == []
+    assert filtered["evidence_quotes"] == []
+
+
+def test_direct_transferability_evidence_is_preserved():
+    from app.rag.evidence_two_pass_v6 import enforce_positive_attribute_match
+
+    requirement = (
+        "Whether an unused promotional code can be transferred "
+        "to another customer"
+    )
+    quote = "Promotional codes are not transferable to another customer."
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C_TRANSFER"],
+        "evidence_quotes": [quote],
+    }
+
+    result = enforce_positive_attribute_match(requirement, positive)
+
+    assert result["candidate_ids"] == ["C_TRANSFER"]
+    assert result["evidence_quotes"] == [quote]
+
+
+def test_none_negative_selection_with_known_ids_is_normalized():
+    from app.rag.evidence_two_pass_v6 import (
+        normalize_none_negative_selections,
+    )
+    from app.rag.evidence_two_pass import validate_negative_selection
+
+    requirements = [{"id": "R1", "requirement": "The requested fact"}]
+    candidates = [{"id": "C001", "content": "A candidate line."}]
+    response = {
+        "assessments": [
+            {
+                "id": "R1",
+                "classification": "none",
+                "candidate_ids": ["C001"],
+            }
+        ]
+    }
+
+    normalized = normalize_none_negative_selections(response, candidates)
+
+    assert normalized["assessments"][0]["candidate_ids"] == []
+
+    validated = validate_negative_selection(
+        normalized,
+        requirements,
+        candidates,
+    )
+
+    assert validated["R1"]["classification"] == "none"
+    assert validated["R1"]["candidate_ids"] == []
+    assert validated["R1"]["evidence_quotes"] == []
+
+
+def test_none_negative_selection_does_not_hide_unknown_candidate_ids():
+    import pytest
+
+    from app.rag.evidence import EvidenceAssessmentError
+    from app.rag.evidence_two_pass_v6 import (
+        normalize_none_negative_selections,
+    )
+    from app.rag.evidence_two_pass import validate_negative_selection
+
+    requirements = [{"id": "R1", "requirement": "The requested fact"}]
+    candidates = [{"id": "C001", "content": "A candidate line."}]
+    response = {
+        "assessments": [
+            {
+                "id": "R1",
+                "classification": "none",
+                "candidate_ids": ["C_UNKNOWN"],
+            }
+        ]
+    }
+
+    normalized = normalize_none_negative_selections(response, candidates)
+
+    assert normalized["assessments"][0]["candidate_ids"] == ["C_UNKNOWN"]
+
+    with pytest.raises(EvidenceAssessmentError):
+        validate_negative_selection(normalized, requirements, candidates)
+
+
+def test_fixed_repair_completion_omission_is_not_negative_evidence_for_average():
+    requirement = (
+        "The average repair turnaround time for warranty inspections"
+    )
+    candidates = [
+        {
+            "id": "C020",
+            "content": (
+                "The policy does not promise automatic replacement, "
+                "a fixed repair completion time, doorstep warranty "
+                "collection, or coverage for accidental damage."
+            ),
+        }
+    ]
+
+    result = select_relevant_negative_candidates(
+        requirement,
+        candidates,
+        positive_candidate_ids=set(),
+    )
+
+    assert result == []
+
+
+def test_explicit_average_repair_time_omission_remains_eligible():
+    requirement = (
+        "The average repair turnaround time for warranty inspections"
+    )
+    candidates = [
+        {
+            "id": "C_AVERAGE",
+            "content": (
+                "The policy does not specify an average repair turnaround "
+                "time for warranty inspections."
+            ),
+        }
+    ]
+
+    result = select_relevant_negative_candidates(
+        requirement,
+        candidates,
+        positive_candidate_ids=set(),
+    )
+
+    assert [item["id"] for item in result] == ["C_AVERAGE"]
+
+
+def test_fixed_repair_completion_time_does_not_support_average_time():
+    from app.rag.evidence_two_pass_v6 import enforce_positive_attribute_match
+
+    requirement = (
+        "The average repair turnaround time for warranty inspections"
+    )
+    quote = (
+        "The policy does not promise automatic replacement, "
+        "a fixed repair completion time, doorstep warranty collection, "
+        "or coverage for accidental damage."
+    )
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C020"],
+        "evidence_quotes": [quote],
+    }
+
+    result = enforce_positive_attribute_match(requirement, positive)
+
+    assert result["classification"] == "none"
+    assert result["candidate_ids"] == []
+    assert result["evidence_quotes"] == []
+
+
+def test_explicit_numeric_average_repair_time_is_preserved():
+    from app.rag.evidence_two_pass_v6 import enforce_positive_attribute_match
+
+    requirement = (
+        "The average repair turnaround time for warranty inspections"
+    )
+    quote = (
+        "The average repair turnaround time for warranty inspections "
+        "is 5-7 business days."
+    )
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C_AVERAGE"],
+        "evidence_quotes": [quote],
+    }
+
+    result = enforce_positive_attribute_match(requirement, positive)
+
+    assert result["candidate_ids"] == ["C_AVERAGE"]
+    assert result["evidence_quotes"] == [quote]
