@@ -366,3 +366,37 @@ New database initialization also includes the full-text search column and GIN in
 - Prepare the controlled public demo and document deployment requirements
 - Business analytics and reporting
 - Additional operational intelligence features
+
+## Current Implementation and Local Setup
+
+This section supplements the milestone history above with current operational instructions.
+
+### Local development
+
+Requirements:
+- Docker and Docker Compose
+- Node.js and npm
+- Ollama running locally with `qwen2.5:3b` available
+
+From the repository root:
+
+    cp .env.example .env
+    docker compose up --build -d
+    docker compose ps
+    curl -fsS http://localhost:8000/health
+
+Ensure Ollama is running locally and the `qwen2.5:3b` model is available.
+
+### Backend tests
+
+Focused V6 tests:
+
+    docker compose exec -T api pytest -q tests/test_evidence_two_pass_v6.py
+
+Full backend suite:
+
+    docker compose exec -T -e RAG_EVIDENCE_ASSESSOR=legacy api pytest -q
+
+### Frontend
+
+See `frontend/README.md` for frontend setup instructions.

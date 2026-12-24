@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CommerceOps-AI Frontend
 
-## Getting Started
+The frontend uses Next.js and communicates with the FastAPI backend through server-side route handlers.
 
-First, run the development server:
+## Requirements
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- Node.js and npm
+- The CommerceOps-AI backend running locally
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Environment configuration
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+From the `frontend` directory:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+    cp .env.local.example .env.local
 
-## Learn More
+Configure `.env.local`:
 
-To learn more about Next.js, take a look at the following resources:
+- `NEXT_PUBLIC_USE_MOCK=0` disables mock responses.
+- `BACKEND_URL=http://localhost:8000` points to the local backend.
+- `API_KEY` must match the backend's `API_KEY` configuration.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Keep `.env.local` private. Do not commit secrets.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Install and run
 
-## Deploy on Vercel
+From the `frontend` directory:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+    npm install
+    npm run dev
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Open http://localhost:3000 in your browser.
+
+The backend must be running for live API responses.
+
+## Production build
+
+    npm run build
+    npm run start
