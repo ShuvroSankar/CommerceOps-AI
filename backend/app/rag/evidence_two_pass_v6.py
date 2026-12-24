@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import re
 
@@ -16,6 +17,9 @@ from app.rag.evidence_two_pass import (
     NEGATIVE_EVIDENCE_PROMPT,
     validate_negative_selection,
 )
+
+
+logger = logging.getLogger(__name__)
 
 V6_REQUIREMENT_EXTRACTION_PROMPT = REQUIREMENT_EXTRACTION_PROMPT + """
 
@@ -381,6 +385,13 @@ def normalize_none_negative_selections(response, candidates):
             continue
 
         normalized_assessment = dict(assessment)
+        if candidate_ids:
+            logger.info(
+                "guard=034 action=clear_candidate_ids classification=none "
+                "requirement_id=%s cleared_candidate_count=%d",
+                assessment.get("id"),
+                len(candidate_ids),
+            )
         normalized_assessment["candidate_ids"] = []
         normalized_assessments.append(normalized_assessment)
 

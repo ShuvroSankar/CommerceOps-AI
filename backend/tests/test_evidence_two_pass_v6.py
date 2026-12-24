@@ -2019,3 +2019,39 @@ def test_battery_cell_type_guard_does_not_change_capacity_coverage():
     )
 
     assert result == positive
+
+
+def test_none_negative_selection_logs_guard_034(caplog):
+    import logging
+
+    from app.rag.evidence_two_pass_v6 import (
+        normalize_none_negative_selections,
+    )
+
+    response = {
+        "assessments": [
+            {
+                "id": "R1",
+                "classification": "none",
+                "candidate_ids": ["C001", "C002"],
+            }
+        ]
+    }
+    candidates = [
+        {"id": "C001"},
+        {"id": "C002"},
+    ]
+
+    with caplog.at_level(
+        logging.INFO,
+        logger="app.rag.evidence_two_pass_v6",
+    ):
+        normalized = normalize_none_negative_selections(
+            response,
+            candidates,
+        )
+
+    assert normalized["assessments"][0]["candidate_ids"] == []
+    assert "guard=034" in caplog.text
+    assert "requirement_id=R1" in caplog.text
+    assert "cleared_candidate_count=2" in caplog.text
