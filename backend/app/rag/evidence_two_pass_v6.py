@@ -1685,7 +1685,7 @@ def enforce_explicit_exclusion_coverage(requirement, positive):
 
 
 def enforce_temporal_positive_coverage(requirement, positive):
-    """Recognize direct reporting-timeframe evidence despite a model miss."""
+    """Require matching conditions as well as explicit time evidence."""
     from app.rag.evidence import (
         _has_explicit_time_evidence,
         _matches_temporal_topic,
@@ -1695,20 +1695,67 @@ def enforce_temporal_positive_coverage(requirement, positive):
     if not _requires_explicit_time_evidence(requirement):
         return positive
 
-    valid_evidence = [
-        (candidate_id, quote)
-        for candidate_id, quote in zip(
-            positive["candidate_ids"],
-            positive["evidence_quotes"],
-        )
-        if (
-            _has_explicit_time_evidence(quote)
-            and _matches_temporal_topic(requirement, quote)
-        )
+    pairs = list(zip(
+        positive["candidate_ids"],
+        positive["evidence_quotes"],
+    ))
+
+    # Delivery estimates under named exception conditions must not be
+    # inferred from the ordinary delivery-time estimate.
+    delivery_conditions = (
+        "severe weather",
+        "public holidays",
+        "unexpected courier disruptions",
+    )
+    requested_conditions = [
+        condition
+        for condition in delivery_conditions
+        if re.search(rf"\b{re.escape(condition)}\b", requirement, re.I)
     ]
 
-    if not valid_evidence:
-        return positive
+    if requested_conditions:
+        condition_evidence = [
+            (candidate_id, quote)
+            for candidate_id, quote in pairs
+            if any(
+                re.search(rf"\b{re.escape(condition)}\b", quote, re.I)
+                for condition in requested_conditions
+            )
+        ]
+
+        if not condition_evidence:
+            return {
+                **positive,
+                "classification": "none",
+                "candidate_ids": [],
+                "evidence_quotes": [],
+            }
+
+        valid_evidence = [
+            (candidate_id, quote)
+            for candidate_id, quote in condition_evidence
+            if _has_explicit_time_evidence(quote)
+        ]
+
+        if not valid_evidence:
+            return {
+                **positive,
+                "classification": "partial",
+                "candidate_ids": [item[0] for item in condition_evidence],
+                "evidence_quotes": [item[1] for item in condition_evidence],
+            }
+    else:
+        valid_evidence = [
+            (candidate_id, quote)
+            for candidate_id, quote in pairs
+            if (
+                _has_explicit_time_evidence(quote)
+                and _matches_temporal_topic(requirement, quote)
+            )
+        ]
+
+        if not valid_evidence:
+            return positive
 
     return {
         **positive,

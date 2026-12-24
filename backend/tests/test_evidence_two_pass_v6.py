@@ -2255,3 +2255,75 @@ def test_product_price_requirement_keeps_product_catalog_evidence():
     )
 
     assert result == positive
+
+
+def test_severe_weather_delivery_duration_rejects_standard_estimate():
+    requirement = (
+        "The duration of delivery outside Dhaka during severe weather"
+    )
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C_DELIVERY"],
+        "evidence_quotes": ["Outside Dhaka: 3-5 business days."],
+    }
+
+    result = enforce_temporal_positive_coverage(requirement, positive)
+
+    assert result["classification"] == "none"
+    assert result["candidate_ids"] == []
+    assert result["evidence_quotes"] == []
+
+
+def test_severe_weather_delay_without_duration_is_only_partial():
+    requirement = (
+        "The duration of delivery outside Dhaka during severe weather"
+    )
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C_EXCEPTION"],
+        "evidence_quotes": [
+            "Delivery may take longer during public holidays, "
+            "severe weather, or unexpected courier disruptions."
+        ],
+    }
+
+    result = enforce_temporal_positive_coverage(requirement, positive)
+
+    assert result["classification"] == "partial"
+    assert result["candidate_ids"] == ["C_EXCEPTION"]
+
+
+def test_explicit_severe_weather_delivery_duration_can_be_complete():
+    requirement = (
+        "The duration of delivery outside Dhaka during severe weather"
+    )
+    positive = {
+        "classification": "none",
+        "candidate_ids": ["C_WEATHER"],
+        "evidence_quotes": [
+            "During severe weather, delivery may take 6-8 business days."
+        ],
+    }
+
+    result = enforce_temporal_positive_coverage(requirement, positive)
+
+    assert result["classification"] == "complete"
+    assert result["candidate_ids"] == ["C_WEATHER"]
+
+def test_ordinary_outside_dhaka_delivery_duration_remains_complete():
+    requirement = "The duration of delivery outside Dhaka"
+    positive = {
+        "classification": "none",
+        "candidate_ids": ["C_DELIVERY"],
+        "evidence_quotes": [
+            "Outside Dhaka: 3-5 business days."
+        ],
+    }
+
+    result = enforce_temporal_positive_coverage(requirement, positive)
+
+    assert result["classification"] == "complete"
+    assert result["candidate_ids"] == ["C_DELIVERY"]
+    assert result["evidence_quotes"] == [
+        "Outside Dhaka: 3-5 business days."
+    ]
