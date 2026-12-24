@@ -438,6 +438,72 @@ def enforce_negative_candidate_eligibility(
     return filtered
 
 
+
+_EXPLICIT_OMISSION_PATTERN = re.compile(
+    r"\b(?:does\s+not|doesn't|do\s+not|don't)\s+"
+    r"(?:specify|offer|provide|promise|guarantee|state|include)\b"
+    r"|\bnot\s+(?:(?:be|been)\s+)?"
+    r"(?:specified|offered|provided|promised|guaranteed|stated|included)\b",
+    re.IGNORECASE,
+)
+
+_OMISSION_SUBJECT_STOP_WORDS = {
+    "a", "an", "the", "whether", "if", "does", "do", "not", "be", "been",
+    "policy", "payment", "shipping", "customer", "support", "store",
+    "business", "company", "specify", "specifies", "specified",
+    "specification", "mention", "mentions", "mentioned", "state", "states",
+    "stated", "document", "documents", "documented", "offer", "offers",
+    "offered", "provide", "provides", "provided", "promise", "promises",
+    "promised", "guarantee", "guarantees", "guaranteed", "include", "includes",
+    "included", "availability", "available", "is", "are", "for", "of", "on",
+    "in", "to", "and", "or", "with", "what", "which", "any", "there",
+}
+
+_OMISSION_GENERIC_SUBJECT_TERMS = {
+    "time", "date", "day", "fee", "charge", "cost", "price",
+    "delivery", "shipping", "payment", "policy", "service",
+    "option", "method", "period", "amount", "process",
+}
+
+
+def _omission_subject_terms(text):
+    """Normalize requirement/evidence subjects for conservative overlap matching."""
+    normalized = text.lower().replace("-", " ")
+    normalized = re.sub(r"\bcash\s+on\s+delivery\b", " cod ", normalized)
+    normalized = re.sub(r"\binstalments?\b", "installment", normalized)
+    normalized = re.sub(r"\bcharges\b", "charge", normalized)
+    normalized = re.sub(r"\bguaranteed\b|\bguarantees\b", "guarantee", normalized)
+
+    terms = set()
+    for term in re.findall(r"[a-z0-9]+", normalized):
+        if term in _OMISSION_SUBJECT_STOP_WORDS:
+            continue
+        if len(term) > 4 and term.endswith("ies"):
+            term = term[:-3] + "y"
+        elif len(term) > 4 and term.endswith("s") and not term.endswith("ss"):
+            term = term[:-1]
+        if term and term not in _OMISSION_SUBJECT_STOP_WORDS:
+            terms.add(term)
+    return terms
+
+
+def _matching_omission_subject_terms(requirement, quote):
+    """Require two shared terms, including at least one distinctive subject term."""
+    matched = _omission_subject_terms(requirement) & _omission_subject_terms(quote)
+    distinctive = matched - _OMISSION_GENERIC_SUBJECT_TERMS
+    return matched if len(matched) >= 2 and distinctive else set()
+
+def _asks_about_policy_specification(requirement):
+    return bool(
+        re.search(
+            r"\bpolicy\b.{0,60}\b(?:specif(?:y|ies|ied|ication)|"
+            r"mention(?:s|ed)?|state(?:s|d)?|document(?:s|ed|ation)?|"
+            r"offer(?:s|ed)?|guarantee(?:s|d)?|include(?:s|d)?)\b",
+            requirement,
+            re.IGNORECASE,
+        )
+    )
+
 def recover_explicit_policy_omissions(
     requirements,
     positive,
@@ -445,38 +511,8 @@ def recover_explicit_policy_omissions(
     allowed_candidate_ids_by_requirement,
     candidates,
 ):
-    """Recover exact, eligible policy omissions missed by the model."""
-    omission_phrases = (
-        "does not specify",
-        "doesn't specify",
-        "do not specify",
-        "not specify",
-        "not specified",
-        "does not offer",
-        "doesn't offer",
-        "not offered",
-        "does not provide",
-        "doesn't provide",
-        "not provided",
-    )
-
-    detail_patterns = (
-        r"\binstallment plans?\b",
-        r"\bsame day delivery\b",
-        r"\bexpress delivery charge\b",
-        r"\bresponse time\b",
-        r"\bseparate (?:cod|cash on delivery) (?:service )?fee\b",
-    )
-
-    def normalize(text):
-        text = text.lower().replace("-", " ")
-        text = re.sub(r"\binstalments?\b", "installment", text)
-        text = re.sub(r"\bcharges\b", "charge", text)
-        return " ".join(text.split())
-
-    candidate_lookup = {
-        item["id"]: item for item in candidates
-    }
+    """Recover eligible, explicitly stated policy omissions missed by the model."""
+    candidate_lookup = {item["id"]: item for item in candidates}
 
     for requirement in requirements:
         requirement_id = requirement["id"]
@@ -485,26 +521,12 @@ def recover_explicit_policy_omissions(
 
         if positive_item["candidate_ids"]:
             continue
-
         if negative_item["classification"] != "none":
             continue
-
-        normalized_requirement = normalize(
-            requirement["requirement"]
-        )
-
-        asks_about_policy_specification = bool(
-            re.search(
-                r"\bpolicy\b.{0,60}\b(?:specif(?:y|ies|ied|ication)|mention(?:s|ed)?|state(?:s|d)?|document(?:s|ed|ation)?|offer(?:s|ed)?|guarantee(?:s|d)?)\b",
-                normalized_requirement,
-            )
-        )
-
-        if not asks_about_policy_specification:
+        if not _asks_about_policy_specification(requirement["requirement"]):
             continue
 
         recovered = []
-
         for candidate_id in sorted(
             allowed_candidate_ids_by_requirement[requirement_id]
         ):
@@ -513,21 +535,22 @@ def recover_explicit_policy_omissions(
                 continue
 
             quote = candidate["content"]
-            normalized_quote = normalize(quote)
-
-            has_explicit_omission = any(
-                phrase in quote.lower()
-                for phrase in omission_phrases
+            omission_match = _EXPLICIT_OMISSION_PATTERN.search(quote)
+            matched_terms = _matching_omission_subject_terms(
+                requirement["requirement"], quote
             )
-
-            has_matching_detail = any(
-                re.search(pattern, normalized_requirement)
-                and re.search(pattern, normalized_quote)
-                for pattern in detail_patterns
-            )
-
-            if has_explicit_omission and has_matching_detail:
+            if omission_match and matched_terms:
                 recovered.append(candidate_id)
+                logger.info(
+                    "guard=036 action=recover_policy_omission "
+                    "requirement_id=%s candidate_id=%s omission_phrase=%s "
+                    "matched_subject_terms=%s previous_negative_classification=%s",
+                    requirement_id,
+                    candidate_id,
+                    omission_match.group(0).lower(),
+                    ",".join(sorted(matched_terms)),
+                    negative_item["classification"],
+                )
 
         if recovered:
             negative[requirement_id] = {
@@ -1261,25 +1284,6 @@ def reconcile_selective_evidence(
     relationships = relationships or {}
     resolved = []
 
-    explicit_omission_phrases = (
-        "does not specify",
-        "doesn't specify",
-        "do not specify",
-        "not specify",
-        "not specified",
-        "does not offer",
-        "doesn't offer",
-        "not offered",
-        "does not provide",
-        "doesn't provide",
-        "not provided",
-    )
-    def normalize_omission_text(text):
-        text = text.lower().replace("-", " ")
-        text = re.sub(r"\binstalments?\b", "installment", text)
-        text = re.sub(r"\bcharges\b", "charge", text)
-        return " ".join(text.split())
-
     for requirement in requirements:
         requirement_id = requirement["id"]
         positive_item = positive[requirement_id]
@@ -1293,41 +1297,17 @@ def reconcile_selective_evidence(
 
         relationship = relationships.get(requirement_id)
 
-        normalized_requirement = normalize_omission_text(
-            requirement["requirement"]
-        )
-
-        omission_detail_patterns = (
-            r"\binstallment plans?\b",
-            r"\bsame day delivery\b",
-            r"\bexpress delivery charge\b",
-            r"\bresponse time\b",
-            r"\bseparate (?:cod|cash on delivery) (?:service )?fee\b",
-        )
-
-        asks_about_policy_specification = bool(
-            re.search(
-                r"\bpolicy\b.{0,60}\b(?:specif(?:y|ies|ied|ication)|mention(?:s|ed)?|state(?:s|d)?|document(?:s|ed|ation)?|offer(?:s|ed)?|guarantee(?:s|d)?)\b",
-                normalized_requirement,
-            )
-        )
         explicit_matching_omission = (
-            asks_about_policy_specification
+            _asks_about_policy_specification(requirement["requirement"])
             and negative_classification == "not_specified"
             and any(
-                any(
-                    phrase in quote.lower()
-                    for phrase in explicit_omission_phrases
-                )
-                and any(
-                    re.search(pattern, normalized_requirement)
-                    and re.search(pattern, normalize_omission_text(quote))
-                    for pattern in omission_detail_patterns
+                _EXPLICIT_OMISSION_PATTERN.search(quote)
+                and _matching_omission_subject_terms(
+                    requirement["requirement"], quote
                 )
                 for quote in negative_item["evidence_quotes"]
             )
         )
-
         if has_positive and has_negative:
             if relationship in {"compatible", "unrelated"}:
                 status = (

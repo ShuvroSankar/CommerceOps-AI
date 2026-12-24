@@ -2055,3 +2055,120 @@ def test_none_negative_selection_logs_guard_034(caplog):
     assert "guard=034" in caplog.text
     assert "requirement_id=R1" in caplog.text
     assert "cleared_candidate_count=2" in caplog.text
+
+
+def test_guard_036_recovers_matching_policy_omission_and_logs(caplog):
+    import logging
+    from app.rag.evidence_two_pass_v6 import recover_explicit_policy_omissions
+
+    requirements = [
+        {"id": "R1", "requirement": "Whether the payment policy specifies installment plans"}
+    ]
+    positive = {
+        "R1": {"classification": "none", "candidate_ids": [], "evidence_quotes": []}
+    }
+    negative = {
+        "R1": {"classification": "none", "candidate_ids": [], "evidence_quotes": []}
+    }
+    candidates = [
+        {"id": "C001", "content": "The policy does not specify installment plans."}
+    ]
+
+    with caplog.at_level(logging.INFO, logger="app.rag.evidence_two_pass_v6"):
+        result = recover_explicit_policy_omissions(
+            requirements, positive, negative, {"R1": {"C001"}}, candidates
+        )
+
+    assert result["R1"]["classification"] == "not_specified"
+    assert result["R1"]["candidate_ids"] == ["C001"]
+    assert result["R1"]["evidence_quotes"] == [
+        "The policy does not specify installment plans."
+    ]
+    assert "guard=036" in caplog.text
+    assert "requirement_id=R1" in caplog.text
+    assert "candidate_id=C001" in caplog.text
+
+
+def test_guard_036_does_not_recover_unrelated_policy_omission():
+    from app.rag.evidence_two_pass_v6 import recover_explicit_policy_omissions
+
+    requirements = [
+        {"id": "R1", "requirement": "Whether the payment policy specifies installment plans"}
+    ]
+    positive = {
+        "R1": {"classification": "none", "candidate_ids": [], "evidence_quotes": []}
+    }
+    negative = {
+        "R1": {"classification": "none", "candidate_ids": [], "evidence_quotes": []}
+    }
+    candidates = [
+        {"id": "C001", "content": "The shipping policy does not specify same-day delivery."}
+    ]
+
+    result = recover_explicit_policy_omissions(
+        requirements, positive, negative, {"R1": {"C001"}}, candidates
+    )
+
+    assert result["R1"]["classification"] == "none"
+    assert result["R1"]["candidate_ids"] == []
+
+
+def test_guard_036_uses_only_allowed_candidates():
+    from app.rag.evidence_two_pass_v6 import recover_explicit_policy_omissions
+
+    requirements = [
+        {"id": "R1", "requirement": "Whether the payment policy specifies installment plans"}
+    ]
+    positive = {
+        "R1": {"classification": "none", "candidate_ids": [], "evidence_quotes": []}
+    }
+    negative = {
+        "R1": {"classification": "none", "candidate_ids": [], "evidence_quotes": []}
+    }
+    candidates = [
+        {"id": "C001", "content": "The policy does not specify installment plans."}
+    ]
+
+    result = recover_explicit_policy_omissions(
+        requirements, positive, negative, {"R1": set()}, candidates
+    )
+
+    assert result["R1"]["classification"] == "none"
+    assert result["R1"]["candidate_ids"] == []
+
+
+def test_guard_036_does_not_override_existing_positive_evidence():
+    from app.rag.evidence_two_pass_v6 import recover_explicit_policy_omissions
+
+    requirements = [
+        {"id": "R1", "requirement": "Whether the payment policy specifies installment plans"}
+    ]
+    positive = {
+        "R1": {
+            "classification": "complete",
+            "candidate_ids": ["C002"],
+            "evidence_quotes": ["Installment plans are available."],
+        }
+    }
+    negative = {
+        "R1": {"classification": "none", "candidate_ids": [], "evidence_quotes": []}
+    }
+    candidates = [
+        {"id": "C001", "content": "The policy does not specify installment plans."},
+        {"id": "C002", "content": "Installment plans are available."},
+    ]
+
+    result = recover_explicit_policy_omissions(
+        requirements, positive, negative, {"R1": {"C001"}}, candidates
+    )
+
+    assert result["R1"]["classification"] == "none"
+    assert result["R1"]["candidate_ids"] == []
+
+def test_guard_036_rejects_generic_delivery_time_overlap():
+    from app.rag.evidence_two_pass_v6 import _matching_omission_subject_terms
+
+    requirement = "Whether the shipping policy specifies delivery time"
+    unrelated_quote = "The policy does not specify delivery time slots."
+
+    assert _matching_omission_subject_terms(requirement, unrelated_quote) == set()
