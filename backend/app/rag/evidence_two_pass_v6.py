@@ -69,12 +69,21 @@ V6 QUESTION-FIDELITY RULES:
     customer explicitly asks about that mechanism.
 
 11. Distinguish these question types:
-    - "What must happen before an order is dispatched?" ->
-      "The required condition before order dispatch"
+
+    - "What must happen before an order is dispatched when online payment
+      is used?" ->
+      "The required condition before dispatch of an online-paid order"
+
     - "Has online payment verification been completed before dispatch?" ->
       "Whether online payment verification has been completed before dispatch"
 
-12. Preserve the original subject, event, and relationship. Do not
+12. When asked what evidence, information, or documents a customer needs
+    for a process, preserve the requested category. Do not add a specific
+    date, document, identifier, or supporting detail unless the question
+    asks for it. For example, asking what evidence is needed for warranty
+    service does not automatically ask for a purchase date.
+
+13. Preserve the original subject, event, and relationship. Do not
     introduce a new process stage or assume what the answer will be.
 
 
@@ -1566,6 +1575,7 @@ def assess_evidence(question, results, provider=None):
         positive_item = enforce_positive_attribute_match(
             requirement["requirement"],
             positive_item,
+            candidates=candidates,
         )
         positive_item = enforce_temporal_positive_coverage(
             requirement["requirement"],
@@ -1806,9 +1816,59 @@ def enforce_named_product_section_match(requirement, positive, candidates):
     }
 
 
-def enforce_positive_attribute_match(requirement, positive):
+def enforce_positive_attribute_match(
+    requirement,
+    positive,
+    candidates=None,
+):
     """Reject evidence that does not match the requested attribute."""
     quotes = positive["evidence_quotes"]
+
+    asks_gift_wrapping_price = bool(
+        re.search(r"\bgift[ -]?wrapping\b", requirement, re.IGNORECASE)
+        and re.search(
+            r"\b(?:price|cost|fee|charge)\b",
+            requirement,
+            re.IGNORECASE,
+        )
+    )
+
+    if asks_gift_wrapping_price and candidates is not None:
+        candidate_lookup = {
+            item["id"]: item
+            for item in candidates
+        }
+        retained = [
+            (candidate_id, quote)
+            for candidate_id, quote in zip(
+                positive.get("candidate_ids", []),
+                quotes,
+            )
+            if not (
+                candidate_id in candidate_lookup
+                and re.search(
+                    r"product[_ ]catalog",
+                    str(candidate_lookup[candidate_id].get("source", "")),
+                    re.IGNORECASE,
+                )
+            )
+        ]
+
+        if len(retained) != len(quotes):
+            if not retained:
+                return {
+                    **positive,
+                    "classification": "none",
+                    "candidate_ids": [],
+                    "evidence_quotes": [],
+                }
+
+            positive = {
+                **positive,
+                "candidate_ids": [item[0] for item in retained],
+                "evidence_quotes": [item[1] for item in retained],
+            }
+            quotes = positive["evidence_quotes"]
     asks_battery_cell_type = bool(
         re.search(
             r"\b(?:type|chemistry)\s+of\s+(?:the\s+)?battery\s+cells?\b"

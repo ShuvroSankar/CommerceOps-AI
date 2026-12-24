@@ -14,7 +14,10 @@ def test_v6_requirement_extraction_prompt_preserves_process_question_intent():
     assert "required event, action, or condition" in prompt
     assert "one possible mechanism" in prompt
     assert "verification or" in prompt
-    assert "The required condition before order dispatch" in prompt
+    assert (
+        "The required condition before dispatch of an online-paid order"
+    ) in prompt
+    assert "does not automatically ask for a purchase date" in prompt
     assert (
         "Whether online payment verification has been completed "
         "before dispatch"
@@ -2172,3 +2175,83 @@ def test_guard_036_rejects_generic_delivery_time_overlap():
     unrelated_quote = "The policy does not specify delivery time slots."
 
     assert _matching_omission_subject_terms(requirement, unrelated_quote) == set()
+
+
+def test_gift_wrapping_price_rejects_product_catalog_price():
+    requirement = "The price of the gift-wrapping service"
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C019"],
+        "evidence_quotes": ["Price: BDT 2,100"],
+    }
+    candidates = [{
+        "id": "C019",
+        "source": "products/product_catalog.txt",
+        "section": "PRODUCT: MM-BAG-330",
+        "content": "Price: BDT 2,100",
+    }]
+
+    result = enforce_positive_attribute_match(
+        requirement, positive, candidates=candidates
+    )
+
+    assert result["classification"] == "none"
+    assert result["candidate_ids"] == []
+    assert result["evidence_quotes"] == []
+
+
+def test_gift_wrapping_price_retains_service_policy_evidence():
+    requirement = "The price of the gift-wrapping service"
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C019", "C020"],
+        "evidence_quotes": [
+            "Price: BDT 2,100",
+            "Gift wrapping is available for BDT 100.",
+        ],
+    }
+    candidates = [
+        {
+            "id": "C019",
+            "source": "products/product_catalog.txt",
+            "section": "PRODUCT: MM-BAG-330",
+            "content": "Price: BDT 2,100",
+        },
+        {
+            "id": "C020",
+            "source": "policies/gift_services.txt",
+            "section": "Gift Wrapping",
+            "content": "Gift wrapping is available for BDT 100.",
+        },
+    ]
+
+    result = enforce_positive_attribute_match(
+        requirement, positive, candidates=candidates
+    )
+
+    assert result["classification"] == "complete"
+    assert result["candidate_ids"] == ["C020"]
+    assert result["evidence_quotes"] == [
+        "Gift wrapping is available for BDT 100."
+    ]
+
+
+def test_product_price_requirement_keeps_product_catalog_evidence():
+    requirement = "The price of the Trail Daypack"
+    positive = {
+        "classification": "complete",
+        "candidate_ids": ["C019"],
+        "evidence_quotes": ["Price: BDT 2,100"],
+    }
+    candidates = [{
+        "id": "C019",
+        "source": "products/product_catalog.txt",
+        "section": "PRODUCT: MM-BAG-330",
+        "content": "Price: BDT 2,100",
+    }]
+
+    result = enforce_positive_attribute_match(
+        requirement, positive, candidates=candidates
+    )
+
+    assert result == positive
