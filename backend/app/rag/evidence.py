@@ -148,6 +148,24 @@ CLASSIFICATION RULES:
     assertion that it is available; "the policy does not specify express
     delivery" does not establish either availability or unavailability.
 
+23. When a requirement asks whether a specific value, range, or duration
+    applies, compare it with evidence about the exact same subject, event,
+    location, delivery method, and conditions.
+
+    If the evidence explicitly establishes a different, incompatible
+    value or range for that same attribute, classify the requirement as
+    contradicted, not unsupported.
+
+    Example:
+    Requirement: Whether delivery outside Dhaka takes 1-3 business days.
+    Evidence: "Outside Dhaka: 3-5 business days."
+    Status: contradicted.
+    Evidence quote: "Outside Dhaka: 3-5 business days."
+
+    Do not apply this rule when the evidence concerns a different
+    location, delivery method, service tier, condition, or event.
+    Missing information remains unsupported.
+
 REQUIREMENT-SPECIFIC EVIDENCE SELECTION:
 
 Before assigning a status, identify the exact event, action, or subject

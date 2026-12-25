@@ -760,3 +760,36 @@ def test_refund_duration_cannot_support_replacement_approval_duration():
             requirements,
             results,
         )
+
+
+def test_incompatible_delivery_range_is_contradicted():
+    provider = make_provider(
+        [
+            extracted_requirement(
+                "R1",
+                "Whether delivery outside Dhaka takes 1-3 business days",
+            ),
+        ],
+        [
+            assessment(
+                "R1",
+                "contradicted",
+                "Delivery outside Dhaka takes 3-5 business days.",
+            ),
+        ],
+    )
+
+    result = assess_evidence(
+        "Does delivery outside Dhaka take 1-3 business days?",
+        SAMPLE_RESULTS,
+        provider=provider,
+    )
+
+    assert result["verdict"] == "sufficient"
+    assert result["requirements"][0]["status"] == "contradicted"
+    assert result["requirements"][0]["evidence_quote"] == (
+        "Delivery outside Dhaka takes 3-5 business days."
+    )
+    assert "23. When a requirement asks whether a specific value" in (
+        provider.calls[1]["system_prompt"]
+    )
