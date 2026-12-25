@@ -3,7 +3,7 @@ import logging
 import os
 
 from app.embeddings.model import embed_query
-from app.llm.ollama import OllamaProvider
+from app.llm.factory import get_llm_provider
 from app.rag.evidence import EvidenceAssessmentError, assess_evidence
 from app.rag.evidence_two_pass_v6 import assess_evidence as assess_evidence_v6
 from app.rag.prompt import SYSTEM_PROMPT, build_user_prompt
@@ -330,7 +330,7 @@ def generate_answer(
         system_prompt = SYSTEM_PROMPT
 
     # Generate the customer-facing answer independently of assessment.
-    llm = provider or OllamaProvider()
+    llm = provider or get_llm_provider()
 
     answer = llm.generate(
         system_prompt=system_prompt,
