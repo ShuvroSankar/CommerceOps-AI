@@ -15,7 +15,7 @@ async function getHealth(path: string): Promise<Health | null> {
   try {
     const response = await fetch(
       `${base.replace(/\/$/, "")}${path}`,
-      { cache: "no-store", headers: getBackendHeaders(), signal: AbortSignal.timeout(5000) },
+      { cache: "no-store", headers: await getBackendHeaders(), signal: AbortSignal.timeout(5000) },
     );
 
     if (!response.ok) return null;

@@ -12,6 +12,7 @@ def search_chunks_hybrid(
     k: int = 5,
     candidate_k: int | None = None,
     rrf_constant: int = 60,
+    allowed_visibility: tuple[str, ...] = ('public',),
 ) -> list[dict]:
     """Combine semantic and keyword rankings using Reciprocal Rank Fusion."""
 
@@ -27,17 +28,12 @@ def search_chunks_hybrid(
     if candidate_k < k:
         raise ValueError("candidate_k must be at least k.")
 
-    semantic_results = search_chunks(
-        connection,
-        query_vector,
-        candidate_k,
-    )
-
-    keyword_results = search_chunks_keyword(
-        connection,
-        query,
-        candidate_k,
-    )
+    if tuple(allowed_visibility) == ("public",):
+        semantic_results = search_chunks(connection, query_vector, candidate_k)
+        keyword_results = search_chunks_keyword(connection, query, candidate_k)
+    else:
+        semantic_results = search_chunks(connection, query_vector, candidate_k, allowed_visibility=allowed_visibility)
+        keyword_results = search_chunks_keyword(connection, query, candidate_k, allowed_visibility=allowed_visibility)
 
     fused: dict[tuple[str, int], dict] = {}
 

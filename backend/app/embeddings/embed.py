@@ -60,6 +60,25 @@ def store_document(
     """
     sha256 = chunks[0]["document_sha256"]
 
+    # Preserve the most restrictive existing visibility when replacing a file.
+    # This also handles any legacy duplicate rows for the same filename safely.
+    existing = connection.execute(
+        """
+        SELECT visibility
+        FROM documents
+        WHERE filename = %s
+        ORDER BY CASE visibility
+            WHEN 'restricted' THEN 3
+            WHEN 'internal' THEN 2
+            ELSE 1
+        END DESC
+        LIMIT 1
+        """,
+        (source,),
+    ).fetchone()
+
+    visibility = existing[0] if existing else "public"
+
     # Same filename, different content: drop the outdated version.
     connection.execute(
         "DELETE FROM documents WHERE filename = %s AND sha256 <> %s",
@@ -68,8 +87,9 @@ def store_document(
 
     document_id = connection.execute(
         """
-        INSERT INTO documents (filename, content_type, sha256, metadata)
-        VALUES (%s, %s, %s, %s)
+        INSERT INTO documents
+            (filename, content_type, sha256, metadata, visibility)
+        VALUES (%s, %s, %s, %s, %s)
         ON CONFLICT (sha256) DO UPDATE
             SET filename = EXCLUDED.filename,
                 content_type = EXCLUDED.content_type,
@@ -81,6 +101,7 @@ def store_document(
             content_type_for(source),
             sha256,
             Json({"embedding_model": MODEL_NAME}),
+            visibility,
         ),
     ).fetchone()[0]
 

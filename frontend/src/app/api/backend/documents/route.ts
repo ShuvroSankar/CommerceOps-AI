@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
-import { getBackendHeaders, getBackendUrl } from "@/lib/backend";
+import { BackendRequestError, getBackendHeaders, getBackendUrl } from "@/lib/backend";
 
 export async function GET() {
-  const backendUrl = getBackendUrl();
-
   try {
+    const backendUrl = getBackendUrl();
     const upstream = await fetch(
       `${backendUrl}/documents`,
       {
         method: "GET",
-        headers: getBackendHeaders(),
+        headers: await getBackendHeaders(),
         cache: "no-store",
         signal: AbortSignal.timeout(15000),
       },
@@ -48,6 +47,10 @@ export async function GET() {
         typeof item.filename !== "string" ||
         !("content_type" in item) ||
         typeof item.content_type !== "string" ||
+        !("visibility" in item) ||
+        (item.visibility !== "public" &&
+          item.visibility !== "internal" &&
+          item.visibility !== "restricted") ||
         !("chunk_count" in item) ||
         typeof item.chunk_count !== "number" ||
         !("status" in item) ||
@@ -59,6 +62,7 @@ export async function GET() {
       return {
         filename: item.filename,
         content_type: item.content_type,
+        visibility: item.visibility,
         chunk_count: item.chunk_count,
         created_at:
           "created_at" in item &&
@@ -87,7 +91,14 @@ export async function GET() {
       total_chunks: data.total_chunks,
       documents,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof BackendRequestError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
+
     return NextResponse.json(
       { error: "Unable to reach the document service. Check that the backend is running." },
       { status: 503 },

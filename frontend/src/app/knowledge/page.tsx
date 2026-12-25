@@ -8,6 +8,7 @@ import type { SearchResult } from "@/lib/api";
 interface DocumentRecord {
   filename: string;
   content_type: string;
+  visibility: "public" | "internal" | "restricted";
   chunk_count: number;
   created_at: string | null;
   embedding_model: string | null;
@@ -248,6 +249,7 @@ export default function Knowledge() {
                 <tr>
                   <th>Document</th>
                   <th>Type</th>
+                  <th>Visibility</th>
                   <th>Status</th>
                   <th className="num">Chunks</th>
                   <th>Indexed</th>
@@ -256,7 +258,7 @@ export default function Knowledge() {
               <tbody>
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="mute">
+                    <td colSpan={6} className="mute">
                       {inventory.documents.length === 0
                         ? "No documents have been indexed yet."
                         : "No documents match your search."}
@@ -267,6 +269,19 @@ export default function Knowledge() {
                     <tr key={document.filename}>
                       <td><b>{document.filename}</b></td>
                       <td>{document.content_type}</td>
+                      <td>
+                        <Chip
+                          tone={
+                            document.visibility === "restricted"
+                              ? "bad"
+                              : document.visibility === "internal"
+                                ? "warn"
+                                : "mute"
+                          }
+                        >
+                          {document.visibility}
+                        </Chip>
+                      </td>
                       <td><Chip tone="ok">Indexed</Chip></td>
                       <td className="num">{document.chunk_count}</td>
                       <td>{formatDate(document.created_at)}</td>

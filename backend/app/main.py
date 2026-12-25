@@ -11,6 +11,7 @@ from app.embeddings.model import embed_query
 from app.rag.pipeline import generate_answer
 from app.llm.ollama import LLMProviderError
 from app.retrieval.search import search_chunks
+from app.rbac import DemoContext, get_demo_context, require_permission
 
 logger = logging.getLogger(__name__)
 
@@ -109,9 +110,7 @@ def database_health():
 
 
 @app.get("/documents", dependencies=[Depends(require_api_key)])
-
-
-def list_documents():
+def list_documents(context: DemoContext = Depends(require_permission("documents:search"))):
     try:
         with psycopg.connect(DATABASE_URL) as connection:
             rows = connection.execute("""
@@ -120,13 +119,15 @@ def list_documents():
                     d.content_type,
                     COUNT(dc.id) AS chunk_count,
                     d.created_at,
-                    d.metadata ->> 'embedding_model' AS embedding_model
+                    d.metadata ->> 'embedding_model' AS embedding_model,
+                    d.visibility
                 FROM documents AS d
                 LEFT JOIN document_chunks AS dc
                     ON dc.document_id = d.id
+                WHERE d.visibility = ANY(%s)
                 GROUP BY d.id
                 ORDER BY d.filename;
-            """).fetchall()
+            """, (list(context.allowed_visibility),)).fetchall()
 
         return {
             "total_documents": len(rows),
@@ -138,6 +139,7 @@ def list_documents():
                     "chunk_count": row[2],
                     "created_at": row[3].isoformat() if row[3] else None,
                     "embedding_model": row[4],
+                    "visibility": row[5],
                     "status": "indexed",
                 }
                 for row in rows
@@ -152,17 +154,19 @@ def list_documents():
 
 
 @app.get("/search", dependencies=[Depends(require_api_key)])
-
-
 def search(
     q: str = Query(..., min_length=1, max_length=500),
     k: int = Query(5, ge=1, le=20),
+    context: DemoContext = Depends(require_permission("documents:search")),
 ):
     try:
         query_vector = embed_query(q)
 
         with psycopg.connect(DATABASE_URL) as connection:
-            results = search_chunks(connection, query_vector, k)
+            if context.allowed_visibility == ("public",):
+                results = search_chunks(connection, query_vector, k)
+            else:
+                results = search_chunks(connection, query_vector, k, allowed_visibility=context.allowed_visibility)
 
     except Exception:
         logger.exception("Search request failed")
@@ -179,13 +183,14 @@ def search(
 
 
 @app.post("/chat", dependencies=[Depends(require_api_key), Depends(require_chat_enabled)])
-def chat(request: ChatRequest):
+def chat(request: ChatRequest, context: DemoContext = Depends(require_permission("chat:ask"))):
     try:
         with psycopg.connect(DATABASE_URL) as connection:
             result = generate_answer(
                 connection=connection,
                 question=request.question,
                 k=request.k,
+                allowed_visibility=context.allowed_visibility,
             )
 
         return {
@@ -207,3 +212,25 @@ def chat(request: ChatRequest):
             detail="Chat service is currently unavailable.",
         )
 
+
+
+@app.get("/rbac/me", dependencies=[Depends(require_api_key)])
+def rbac_me(context: DemoContext = Depends(get_demo_context)):
+    return {
+        "role": context.role,
+        "permissions": sorted(context.permissions),
+        "allowed_visibility": list(context.allowed_visibility),
+        "is_demo": True,
+        "notice": "Demo role selection is not authentication.",
+    }
+
+
+@app.get("/rbac/check", dependencies=[Depends(require_api_key)])
+def rbac_check(
+    permission: str = Query(..., min_length=1, max_length=64),
+    context: DemoContext = Depends(get_demo_context),
+):
+    from app.rbac import ALL_PERMISSIONS
+    if permission not in ALL_PERMISSIONS:
+        raise HTTPException(status_code=400, detail="Unknown permission.")
+    return {"role": context.role, "permission": permission, "allowed": permission in context.permissions}

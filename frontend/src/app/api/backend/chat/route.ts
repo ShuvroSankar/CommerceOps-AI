@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getBackendHeaders, getBackendUrl } from "@/lib/backend";
+import { BackendRequestError, getBackendHeaders, getBackendUrl } from "@/lib/backend";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -35,12 +35,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid retrieval limit." }, { status: 400 });
   }
 
-  const backendUrl = getBackendUrl();
-
   try {
+    const backendUrl = getBackendUrl();
     const upstream = await fetch(`${backendUrl}/chat`, {
       method: "POST",
-      headers: { ...getBackendHeaders(), "Content-Type": "application/json" },
+      headers: { ...await getBackendHeaders(), "Content-Type": "application/json" },
       body: JSON.stringify({ question, k: requestedK }),
       cache: "no-store",
       signal: AbortSignal.timeout(60000),
@@ -95,7 +94,14 @@ export async function POST(request: Request) {
       answer: data.answer,
       sources,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof BackendRequestError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
+
     return NextResponse.json(
       { error: "Unable to reach the chat service. Check that the backend is running." },
       { status: 503 },

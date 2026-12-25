@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getBackendHeaders, getBackendUrl } from "@/lib/backend";
+import { BackendRequestError, getBackendHeaders, getBackendUrl } from "@/lib/backend";
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -21,14 +21,13 @@ export async function GET(request: Request) {
     );
   }
 
-  const backendUrl = getBackendUrl();
-
   try {
+    const backendUrl = getBackendUrl();
     const upstream = await fetch(
       `${backendUrl}/search?q=${encodeURIComponent(q)}&k=${k}`,
       {
         method: "GET",
-        headers: getBackendHeaders(),
+        headers: await getBackendHeaders(),
         cache: "no-store",
         signal: AbortSignal.timeout(30000),
       },
@@ -94,7 +93,14 @@ export async function GET(request: Request) {
     }
 
     return NextResponse.json({ query: q, k, results });
-  } catch {
+  } catch (error) {
+    if (error instanceof BackendRequestError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
+
     return NextResponse.json(
       { error: "Unable to reach the retrieval service." },
       { status: 503 },

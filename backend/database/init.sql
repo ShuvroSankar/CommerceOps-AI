@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS documents (
 
     metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
 
+    visibility TEXT NOT NULL DEFAULT 'public'
+        CHECK (visibility IN ('public', 'internal', 'restricted')),
+
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -60,3 +63,6 @@ CREATE INDEX IF NOT EXISTS idx_chunks_search_vector
 CREATE INDEX IF NOT EXISTS idx_chunks_embedding_hnsw
     ON document_chunks
     USING hnsw (embedding vector_cosine_ops);
+
+-- Document visibility lookup
+CREATE INDEX IF NOT EXISTS idx_documents_visibility ON documents(visibility);

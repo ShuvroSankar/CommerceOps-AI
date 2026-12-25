@@ -15,6 +15,7 @@ SELECT
 FROM document_chunks AS c
 JOIN documents AS d ON d.id = c.document_id
 WHERE c.search_vector @@ websearch_to_tsquery('english', %(query)s)
+  AND d.visibility = ANY(ARRAY['public']::text[])
 ORDER BY score DESC, d.filename, c.chunk_index
 LIMIT %(k)s
 """
@@ -24,6 +25,7 @@ def search_chunks_keyword(
     connection: psycopg.Connection,
     query: str,
     k: int = 5,
+    allowed_visibility: tuple[str, ...] = ('public',),
 ) -> list[dict]:
     """Return chunks ranked by PostgreSQL full-text keyword relevance."""
 
@@ -33,10 +35,12 @@ def search_chunks_keyword(
     if k < 1:
         raise ValueError("k must be at least 1.")
 
-    rows = connection.execute(
-        KEYWORD_SEARCH_SQL,
-        {"query": query, "k": k},
-    ).fetchall()
+    sql = KEYWORD_SEARCH_SQL
+    params = {"query": query, "k": k}
+    if tuple(allowed_visibility) != ("public",):
+        sql = sql.replace("d.visibility = ANY(ARRAY['public']::text[])", "d.visibility = ANY(%(allowed_visibility)s)", 1)
+        params["allowed_visibility"] = list(allowed_visibility)
+    rows = connection.execute(sql, params).fetchall()
 
     return [
         {

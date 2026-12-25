@@ -10,6 +10,7 @@ services:
       OLLAMA_MODEL: qwen2.5:3b
       LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
       API_KEY: ${API_KEY:-commerceops-local-dev-key-change-before-deploy}
+      DEMO_TOKEN_SECRET: ${DEMO_TOKEN_SECRET}
       ENABLE_CHAT: ${ENABLE_CHAT:-true}
       RAG_EVIDENCE_ASSESSOR: ${RAG_EVIDENCE_ASSESSOR:-legacy}
     volumes:

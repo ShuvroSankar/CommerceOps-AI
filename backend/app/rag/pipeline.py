@@ -194,6 +194,7 @@ def generate_answer(
     k: int = 5,
     evidence_provider=None,
     include_evaluation_trace: bool = False,
+    allowed_visibility: tuple[str, ...] = ('public',),
 ) -> dict:
     """
     Generate an answer grounded in retrieved documents.
@@ -240,7 +241,10 @@ def generate_answer(
 
     # Embed the question and retrieve relevant document chunks.
     query_vector = embed_query(question)
-    results = search_chunks(connection, query_vector, k)
+    if tuple(allowed_visibility) == ("public",):
+        results = search_chunks(connection, query_vector, k)
+    else:
+        results = search_chunks(connection, query_vector, k, allowed_visibility=allowed_visibility)
 
     # No retrieved evidence.
     if not results:
