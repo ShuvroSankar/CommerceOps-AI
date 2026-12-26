@@ -86,6 +86,34 @@ def test_cloudflare_json_response_format(monkeypatch):
     }
 
 
+def test_cloudflare_json_structured_object_response(monkeypatch):
+    structured = {
+        "requirements": [
+            {
+                "id": "R1",
+                "requirement": "Delivery duration outside Dhaka",
+            }
+        ]
+    }
+
+    monkeypatch.setattr(
+        cloudflare,
+        "urlopen",
+        lambda request, timeout: FakeResponse({
+            "success": True,
+            "result": {"response": structured},
+        }),
+    )
+
+    result = make_provider().generate(
+        system_prompt="System",
+        user_prompt="Question",
+        response_format="json",
+    )
+
+    assert json.loads(result) == structured
+
+
 def test_cloudflare_rejects_unsupported_format():
     with pytest.raises(ValueError, match="Unsupported response format"):
         make_provider().generate("System", "Question", "xml")

@@ -77,13 +77,69 @@ class CloudflareProvider:
                     "Cloudflare returned an unsuccessful response."
                 )
 
-            answer = result.get("result", {}).get("response", "")
-            if not isinstance(answer, str) or not answer.strip():
+            answer = result.get("result", {}).get("response")
+
+            # Workers AI JSON mode may return a structured object.
+            # Convert it to JSON text for the evidence assessor.
+            if isinstance(answer, dict):
+                if response_format != "json":
+                    raise LLMProviderError(
+                        "Cloudflare returned a structured response "
+                        "for a text request."
+                    )
+                answer = json.dumps(answer, ensure_ascii=False)
+
+            elif isinstance(answer, str):
+                answer = answer.strip()
+
+            else:
+                result_data = result.get("result")
+                result_keys = (
+                    sorted(result_data.keys())
+                    if isinstance(result_data, dict)
+                    else []
+                )
                 raise LLMProviderError(
-                    "Cloudflare returned an empty or invalid response."
+                    "Cloudflare returned an invalid response "
+                    f"(response_type={type(answer).__name__}, "
+                    f"result_keys={result_keys})."
                 )
 
-            return answer.strip()
+            if not answer:
+                result_data = result.get("result")
+                result_keys = (
+                    sorted(result_data.keys())
+                    if isinstance(result_data, dict)
+                    else []
+                )
+
+                usage = (
+                    result_data.get("usage", {})
+                    if isinstance(result_data, dict)
+                    else {}
+                )
+                usage_summary = (
+                    {
+                        key: usage[key]
+                        for key in (
+                            "prompt_tokens",
+                            "completion_tokens",
+                            "total_tokens",
+                        )
+                        if isinstance(usage.get(key), (int, float))
+                    }
+                    if isinstance(usage, dict)
+                    else {}
+                )
+
+                raise LLMProviderError(
+                    "Cloudflare returned an empty response "
+                    f"(response_type={type(answer).__name__}, "
+                    f"result_keys={result_keys}, "
+                    f"usage={usage_summary})."
+                )
+
+            return answer
 
         except HTTPError as error:
             raise LLMProviderError(
