@@ -3,7 +3,7 @@ import logging
 import os
 import re
 
-from app.llm.ollama import OllamaProvider
+from app.llm.factory import get_llm_provider
 from app.rag.evidence import (
     ALLOWED_STATUSES,
     EvidenceAssessmentError,
@@ -1369,14 +1369,7 @@ def assess_evidence(question, results, provider=None):
             "candidates": [],
         }
 
-    llm = provider or OllamaProvider(
-        model=(
-            os.getenv("EVIDENCE_OLLAMA_MODEL")
-            or os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
-        ),
-        temperature=0.0,
-        seed=42,
-    )
+    llm = provider or get_llm_provider()
 
     requirements = extract_requirements(
         question,
