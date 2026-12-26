@@ -115,6 +115,38 @@ def test_requirement_extraction_preserves_question_intent(
     assert provider.calls[0]["user_prompt"].find(question) >= 0
     assert provider.calls[0]["system_prompt"] == REQUIREMENT_EXTRACTION_PROMPT
 
+
+def test_requirement_extraction_parses_json_encoded_requirements_string():
+    expected = [
+        extracted_requirement("R1", "Delivery duration outside Dhaka"),
+    ]
+    provider = FakeProvider([
+        json.dumps({"requirements": json.dumps(expected)}),
+    ])
+
+    result = extract_requirements(
+        "How long does delivery take outside Dhaka?",
+        provider,
+    )
+
+    assert result == expected
+
+
+def test_requirement_extraction_rejects_invalid_nested_json():
+    provider = FakeProvider([
+        json.dumps({"requirements": "not valid JSON"}),
+    ])
+
+    with pytest.raises(
+        EvidenceAssessmentError,
+        match="Requirement extraction requirements returned invalid JSON",
+    ):
+        extract_requirements(
+            "How long does delivery take outside Dhaka?",
+            provider,
+        )
+
+
 def test_all_supported_requirements_produce_sufficient_verdict():
     provider = make_provider(
         [

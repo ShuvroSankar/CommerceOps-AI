@@ -273,6 +273,15 @@ def extract_requirements(question, provider, system_prompt=None):
 
     items = extraction["requirements"]
 
+    # Some providers return the requirements array as a JSON-encoded
+    # string inside the outer JSON object. Decode it once, then apply
+    # the same strict validation used for native JSON arrays.
+    if isinstance(items, str):
+        items = _parse_json_response(
+            items,
+            "Requirement extraction requirements",
+        )
+
     if not isinstance(items, list) or not items:
         raise EvidenceAssessmentError(
             "Requirement extraction must return a non-empty list."
