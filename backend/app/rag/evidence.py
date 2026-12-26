@@ -277,10 +277,27 @@ def extract_requirements(question, provider, system_prompt=None):
     # string inside the outer JSON object. Decode it once, then apply
     # the same strict validation used for native JSON arrays.
     if isinstance(items, str):
-        items = _parse_json_response(
-            items,
-            "Requirement extraction requirements",
-        )
+        try:
+            items = json.loads(items)
+        except json.JSONDecodeError as error:
+            error_char_code = (
+                ord(items[error.pos])
+                if error.pos < len(items)
+                else None
+            )
+            logger.warning(
+                "requirement_extraction_nested_json_invalid "
+                "nested_length=%d error_pos=%d error_line=%d "
+                "error_col=%d error_char_code=%s",
+                len(items),
+                error.pos,
+                error.lineno,
+                error.colno,
+                error_char_code,
+            )
+            raise EvidenceAssessmentError(
+                "Requirement extraction requirements returned invalid JSON."
+            ) from error
 
     if not isinstance(items, list) or not items:
         raise EvidenceAssessmentError(

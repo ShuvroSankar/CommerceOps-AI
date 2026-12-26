@@ -132,9 +132,12 @@ def test_requirement_extraction_parses_json_encoded_requirements_string():
     assert result == expected
 
 
-def test_requirement_extraction_rejects_invalid_nested_json():
+def test_requirement_extraction_rejects_invalid_nested_json_without_logging_content(
+    caplog,
+):
+    malformed = "PRIVATE_RESPONSE_SENTINEL"
     provider = FakeProvider([
-        json.dumps({"requirements": "not valid JSON"}),
+        json.dumps({"requirements": malformed}),
     ])
 
     with pytest.raises(
@@ -145,6 +148,15 @@ def test_requirement_extraction_rejects_invalid_nested_json():
             "How long does delivery take outside Dhaka?",
             provider,
         )
+
+    diagnostic = caplog.text
+    assert "requirement_extraction_nested_json_invalid" in diagnostic
+    assert f"nested_length={len(malformed)}" in diagnostic
+    assert "error_pos=0" in diagnostic
+    assert "error_line=1" in diagnostic
+    assert "error_col=1" in diagnostic
+    assert f"error_char_code={ord(malformed[0])}" in diagnostic
+    assert malformed not in diagnostic
 
 
 def test_all_supported_requirements_produce_sufficient_verdict():
