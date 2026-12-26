@@ -36,6 +36,7 @@ Additional rules for partially supported questions:
 def _get_evidence_assessor():
     """Resolve the configured assessor; legacy remains the default."""
     mode = os.getenv("RAG_EVIDENCE_ASSESSOR", "legacy").strip().lower()
+    logger.info("evidence_assessor_selected=%s", mode)
 
     if mode == "legacy":
         return assess_evidence

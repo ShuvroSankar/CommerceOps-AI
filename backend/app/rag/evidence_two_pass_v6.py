@@ -1378,6 +1378,12 @@ def assess_evidence(question, results, provider=None):
     )
     candidates = build_candidates(results)
 
+    logger.info(
+        "v6_assessment_stage=initialized requirements=%d candidates=%d",
+        len(requirements),
+        len(candidates),
+    )
+
     candidate_payload = [
         {"id": item["id"], "content": item["content"]}
         for item in candidates
@@ -1410,6 +1416,14 @@ def assess_evidence(question, results, provider=None):
         requirements,
         candidates,
     )
+
+    for requirement in requirements:
+        item = positive[requirement["id"]]
+        logger.info(
+            "v6_positive_selection requirement_id=%s candidates=%d",
+            requirement["id"],
+            len(item["candidate_ids"]),
+        )
 
     # Recover directly labelled regional delivery-charge evidence.
     for requirement in requirements:
@@ -1541,6 +1555,15 @@ def assess_evidence(question, results, provider=None):
         candidates,
     )
 
+    for requirement in requirements:
+        item = negative[requirement["id"]]
+        logger.info(
+            "v6_negative_evidence requirement_id=%s classification=%s candidates=%d",
+            requirement["id"],
+            item["classification"],
+            len(item["candidate_ids"]),
+        )
+
     # Pass 3: Classify coverage independently for each requirement.
     for requirement in requirements:
         requirement_id = requirement["id"]
@@ -1586,6 +1609,13 @@ def assess_evidence(question, results, provider=None):
             }
         positive[requirement_id] = positive_item
 
+        logger.info(
+            "v6_positive_coverage requirement_id=%s coverage=%s candidates=%d",
+            requirement_id,
+            positive_item["classification"],
+            len(positive_item["candidate_ids"]),
+        )
+
     negative = recover_explicit_policy_omissions(
         requirements,
         positive,
@@ -1618,6 +1648,15 @@ def assess_evidence(question, results, provider=None):
     )
 
     verdict, reason = aggregate_verdict(validated)
+
+    logger.info(
+        "v6_assessment_summary verdict=%s statuses=%s",
+        verdict,
+        ",".join(
+            "{}:{}".format(item["id"], item["status"])
+            for item in validated
+        ),
+    )
 
     return {
         "verdict": verdict,
