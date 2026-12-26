@@ -55,6 +55,9 @@ class CloudflareProvider:
             ],
         }
 
+        payload["max_tokens"] = 2048
+        payload["temperature"] = 0
+
         if response_format == "json":
             payload["response_format"] = {"type": "json_object"}
 

@@ -59,6 +59,8 @@ def test_cloudflare_generation(monkeypatch):
         {"role": "system", "content": "System"},
         {"role": "user", "content": "Question"},
     ]
+    assert captured["payload"]["max_tokens"] == 2048
+    assert captured["payload"]["temperature"] == 0
     assert "response_format" not in captured["payload"]
 
 
@@ -84,6 +86,8 @@ def test_cloudflare_json_response_format(monkeypatch):
     assert captured["payload"]["response_format"] == {
         "type": "json_object"
     }
+    assert captured["payload"]["max_tokens"] == 2048
+    assert captured["payload"]["temperature"] == 0
 
 
 def test_cloudflare_json_structured_object_response(monkeypatch):
