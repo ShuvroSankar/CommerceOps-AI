@@ -1,9 +1,10 @@
-
 import json
+import logging
 import re
 
 from app.llm.factory import get_llm_provider
 
+logger = logging.getLogger(__name__)
 
 REQUIREMENT_EXTRACTION_PROMPT = """
 You decompose customer questions into material answer requirements.
@@ -244,6 +245,21 @@ def extract_requirements(question, provider, system_prompt=None):
         raw_response,
         "Requirement extraction",
     )
+    items = (
+            extraction.get("requirements")
+            if isinstance(extraction, dict)
+            else None
+    )
+
+    logger.warning(
+            "requirement_extraction_shape response_type=%s "
+            "top_level_keys=%s requirements_type=%s requirements_count=%s",
+            type(extraction).__name__,
+            sorted(extraction.keys()) if isinstance(extraction, dict) else None,
+            type(items).__name__,
+            len(items) if isinstance(items, list) else None,
+    )
+
 
     if not isinstance(extraction, dict):
         raise EvidenceAssessmentError(
