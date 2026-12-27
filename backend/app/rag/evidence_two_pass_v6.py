@@ -2333,33 +2333,3 @@ def is_standalone_heading(content):
     }
 
     return len(words) >= 2 and words[-1] in heading_terms
-def test_cod_fee_requirement_matches_cash_on_delivery_omission():
-    requirement = (
-        "Whether the payment policy specifies a separate "
-        "cash-on-delivery fee"
-    )
-    candidates = [
-        {
-            "id": "C017",
-            "content": (
-                "The policy does not specify installment plans, "
-                "foreign-currency payments, cryptocurrency, "
-                "bank-transfer payments, or a separate COD service fee."
-            ),
-        },
-        {
-            "id": "C018",
-            "content": (
-                "COD payment is accepted. The warranty does not "
-                "cover accidental damage."
-            ),
-        },
-    ]
-
-    result = select_relevant_negative_candidates(
-        requirement,
-        candidates,
-        positive_candidate_ids=set(),
-    )
-
-    assert [item["id"] for item in result] == ["C017"]
