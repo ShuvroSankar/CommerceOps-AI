@@ -21,6 +21,7 @@ class FakeProvider:
         system_prompt,
         user_prompt,
         response_format=None,
+        json_schema=None,
     ):
         self.calls.append({
             "system_prompt": system_prompt,
