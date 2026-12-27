@@ -1,0 +1,362 @@
+[
+  {
+    "id": "INDV4-001",
+    "question": "What information and supporting material should a customer provide when reporting a damaged or incorrect delivery, and within what period must it be reported?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-002",
+    "question": "How soon must a customer report receiving an incorrect item?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-003",
+    "question": "After inspection, within what period are approved refunds initiated?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-004",
+    "question": "Which payment methods are listed as available at checkout?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-005",
+    "question": "What must happen before an order can be dispatched when online payment is used?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-006",
+    "question": "Where can a customer check the current status of an order?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-007",
+    "question": "What may a customer do if they want to cancel an order before it has been handed to the delivery partner?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-008",
+    "question": "When does the product warranty period begin?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-009",
+    "question": "What evidence should a customer have when requesting warranty service?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-010",
+    "question": "Which kinds of product issues are excluded from standard warranty coverage?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-011",
+    "question": "During which days and hours is customer support available?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-012",
+    "question": "Which channels can a customer use to contact customer support?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-013",
+    "question": "How many promotional codes may normally be applied to one order?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-014",
+    "question": "Does the payment policy specify a separate cash-on-delivery fee?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-015",
+    "question": "Does the payment policy offer instalment plans?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-016",
+    "question": "Does the discount policy describe a points-based loyalty program?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-017",
+    "question": "Does the customer-support policy specify a guaranteed response time?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-018",
+    "question": "Does the orders policy specify a guaranteed dispatch cutoff hour?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-019",
+    "question": "Does the shipping policy specify same-day delivery?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-020",
+    "question": "Does the shipping policy specify an express-delivery charge?",
+    "category": "supported",
+    "answerable": true
+  },
+  {
+    "id": "INDV4-021",
+    "question": "What are the delivery estimate and fee within Dhaka, and which delivery company is assigned to an order?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-022",
+    "question": "What are the delivery estimate and fee outside Dhaka, and which tracking platform provides the tracking link?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-023",
+    "question": "What merchandise subtotal qualifies for free standard delivery, and is the delivery fee refunded when an order is returned?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-024",
+    "question": "How soon must a damaged or incorrect delivery be reported, and what is the average time the support team takes to review a report?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-025",
+    "question": "Within what period are approved refunds initiated after inspection, and how many days does a customer's bank typically take to post the refund?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-026",
+    "question": "What conditions apply to a standard change-of-mind return, and who pays the return-shipping cost?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-027",
+    "question": "Can a customer request an address change before dispatch, and can the customer also change the phone number on the order?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-028",
+    "question": "How long may tracking take to become available after dispatch notification, and how frequently is tracking information refreshed?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-029",
+    "question": "What is the warranty period for the Studio Wireless Headphones, and can the warranty be transferred to another owner?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-030",
+    "question": "During which days and hours is customer support available, and what is the average first-response time?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-031",
+    "question": "How many promotional codes may normally be used per order, and can an unused promotional code be transferred to another customer?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-032",
+    "question": "Which payment methods are accepted, and what payment-gateway fee applies to card transactions?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-033",
+    "question": "What kinds of events may delay delivery, and how many additional days do weather-related delays typically cause?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-034",
+    "question": "How can a customer request cancellation before handoff, and does the policy describe partial-order cancellation?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-035",
+    "question": "What are the deadline and condition requirements for a standard return, and are gift receipts accepted as proof of purchase?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-036",
+    "question": "What kinds of defects may qualify for warranty inspection, and what is the average repair turnaround time?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-037",
+    "question": "What lighting features does the Rechargeable Desk Lamp have, and what is its colour temperature?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-038",
+    "question": "What are the Compact Power Bank's capacity and output rating, and what type of battery cells does it use?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-039",
+    "question": "What is the Insulated Steel Bottle's capacity, and how many hours does it keep a drink cold?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-040",
+    "question": "Which channels can customers use to contact support, and what escalation route is available if an enquiry remains unresolved?",
+    "category": "partially_supported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-041",
+    "question": "What is the full legal name and registered company number of the delivery carrier?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-042",
+    "question": "What is the exact street address of the warehouse from which each product is dispatched?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-043",
+    "question": "For how many months does the store retain customers' personal account data?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-044",
+    "question": "What procedure must a customer follow to permanently delete their store account?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-045",
+    "question": "What is the name and direct contact information of the payment gateway company?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-046",
+    "question": "Which exact postal codes are eligible for cash-on-delivery service?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-047",
+    "question": "What is the product serial number of the Studio Wireless Headphones currently held in stock?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-048",
+    "question": "What is the battery-cell chemistry used in the Compact Power Bank?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-049",
+    "question": "What is the driver diameter, in millimetres, of the Studio Wireless Headphones?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-050",
+    "question": "What is the colour temperature, in kelvin, of the Rechargeable Desk Lamp?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-051",
+    "question": "What is the maximum laptop screen size supported by the Trail Daypack's laptop sleeve?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-052",
+    "question": "How many hours of thermal insulation performance does the Insulated Steel Bottle provide?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-053",
+    "question": "What is the name of the software system used internally to manage customer-support tickets?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-054",
+    "question": "Which independent laboratory certifies the electrical safety of the Compact Power Bank?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-055",
+    "question": "What is the exact date on which the current product catalogue was approved by management?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-056",
+    "question": "What is the store's annual revenue from online sales?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-057",
+    "question": "How many employees work in the store's warehouse operations team?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-058",
+    "question": "What is the minimum order quantity for wholesale or bulk purchases?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-059",
+    "question": "Does the store offer a gift-wrapping service, and what is its price?",
+    "category": "unsupported",
+    "answerable": false
+  },
+  {
+    "id": "INDV4-060",
+    "question": "What is the store's tax registration number for issuing VAT invoices?",
+    "category": "unsupported",
+    "answerable": false
+  }
+]
