@@ -30,3 +30,8 @@ def test_silence_does_not_resolve_a_requirement(positive, negative):
 def test_explicit_refusal_still_resolves():
     assert resolve(REFUSAL, negative="contradicted")["status"] == "contradicted"
     assert resolve(REFUSAL, positive="complete")["status"] == "supported"
+
+
+def test_document_title_alone_is_not_evidence():
+    assert resolve("MORROW MARKET", positive="complete")["status"] == "unsupported"
+    assert resolve("- bKash.", positive="complete")["status"] == "supported"

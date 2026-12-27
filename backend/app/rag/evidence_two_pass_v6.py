@@ -1305,6 +1305,13 @@ def _only_states_silence(quotes):
     return bool(quotes) and all(_SILENCE_PATTERN.search(q) for q in quotes)
 
 
+def _only_title_lines(quotes):
+    """All-capitals lines with no digits or sentence punctuation name a section."""
+    return bool(quotes) and all(
+        q.strip().isupper() and not re.search(r"[\d.!?]", q) for q in quotes
+    )
+
+
 def reconcile_selective_evidence(
     requirements,
     positive,
@@ -1338,6 +1345,15 @@ def reconcile_selective_evidence(
                     **negative_item,
                     "classification": "not_specified",
                 }
+
+        # A title on its own states no fact, whatever the model selected.
+        if _only_title_lines(positive_item["evidence_quotes"]):
+            positive_item = {
+                **positive_item,
+                "classification": "none",
+                "candidate_ids": [],
+                "evidence_quotes": [],
+            }
 
         positive_coverage = positive_item["classification"]
         negative_classification = negative_item["classification"]
