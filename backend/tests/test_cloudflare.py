@@ -195,3 +195,21 @@ def test_cloudflare_maps_network_errors(monkeypatch, error, message):
 
     with pytest.raises(LLMProviderError, match=message):
         make_provider().generate("System", "Question")
+
+
+def test_cloudflare_sends_json_schema(monkeypatch):
+    captured = {}
+    schema = {"type": "object"}
+
+    def fake_urlopen(request, timeout):
+        captured["payload"] = json.loads(request.data.decode("utf-8"))
+        return FakeResponse({"success": True, "result": {"response": "{}"}})
+
+    monkeypatch.setattr(cloudflare, "urlopen", fake_urlopen)
+
+    make_provider().generate("System", "Question", "json", json_schema=schema)
+
+    assert captured["payload"]["response_format"] == {
+        "type": "json_schema",
+        "json_schema": schema,
+    }

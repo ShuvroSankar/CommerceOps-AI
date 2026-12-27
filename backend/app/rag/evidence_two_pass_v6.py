@@ -4,6 +4,12 @@ import os
 import re
 
 from app.llm.factory import get_llm_provider
+from app.rag.schemas import (
+    COVERAGE_SCHEMA,
+    NEGATIVE_SELECTION_SCHEMA,
+    POSITIVE_SELECTION_SCHEMA,
+    RELATIONSHIP_SCHEMA,
+)
 from app.rag.evidence import (
     ALLOWED_STATUSES,
     EvidenceAssessmentError,
@@ -1165,6 +1171,7 @@ def classify_positive_coverage(
         system_prompt=COVERAGE_CLASSIFICATION_PROMPT,
         user_prompt=json.dumps(payload, ensure_ascii=False),
         response_format="json",
+        json_schema=COVERAGE_SCHEMA,
     )
     response = _parse_json_response(
         raw_response,
@@ -1273,6 +1280,7 @@ def classify_evidence_relationship(
         system_prompt=EVIDENCE_RELATIONSHIP_PROMPT,
         user_prompt=json.dumps(payload, ensure_ascii=False),
         response_format="json",
+        json_schema=RELATIONSHIP_SCHEMA,
     )
 
     response = _parse_json_response(
@@ -1281,6 +1289,20 @@ def classify_evidence_relationship(
     )
 
     return validate_evidence_relationship(response)
+
+
+# Statements that the documents are silent on something. Explicit refusals
+# such as "we do not offer" are real answers and are deliberately excluded.
+_SILENCE_PATTERN = re.compile(
+    r"\b(?:does\s+not|doesn't|do\s+not|don't)\s+"
+    r"(?:specify|state|mention|promise)\b"
+    r"|\bnot\s+(?:specified|stated|mentioned|promised)\b",
+    re.IGNORECASE,
+)
+
+
+def _only_states_silence(quotes):
+    return bool(quotes) and all(_SILENCE_PATTERN.search(q) for q in quotes)
 
 
 def reconcile_selective_evidence(
@@ -1297,6 +1319,25 @@ def reconcile_selective_evidence(
         requirement_id = requirement["id"]
         positive_item = positive[requirement_id]
         negative_item = negative[requirement_id]
+
+        # Silence in the documents neither answers nor contradicts a
+        # requirement, unless the question is about what the policy says.
+        if not _asks_about_policy_specification(requirement["requirement"]):
+            if _only_states_silence(positive_item["evidence_quotes"]):
+                positive_item = {
+                    **positive_item,
+                    "classification": "none",
+                    "candidate_ids": [],
+                    "evidence_quotes": [],
+                }
+            if (
+                negative_item["classification"] == "contradicted"
+                and _only_states_silence(negative_item["evidence_quotes"])
+            ):
+                negative_item = {
+                    **negative_item,
+                    "classification": "not_specified",
+                }
 
         positive_coverage = positive_item["classification"]
         negative_classification = negative_item["classification"]
@@ -1404,6 +1445,7 @@ def assess_evidence(question, results, provider=None):
             + json.dumps(base_payload, ensure_ascii=False, indent=2)
         ),
         response_format="json",
+        json_schema=POSITIVE_SELECTION_SCHEMA,
     )
 
     positive_response = _parse_json_response(
@@ -1521,6 +1563,7 @@ def assess_evidence(question, results, provider=None):
                 )
             ),
             response_format="json",
+            json_schema=NEGATIVE_SELECTION_SCHEMA,
         )
 
         negative_response = _parse_json_response(

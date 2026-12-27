@@ -7,6 +7,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
+from app.llm.cloudflare import CloudflareProvider
 from app.llm.ollama import OllamaProvider
 from app.rag.evidence import assess_evidence as assess_two_stage
 from app.rag.evidence_one_stage import assess_evidence as assess_one_stage
@@ -552,6 +553,9 @@ def main():
         "--output",
         default=None,
     )
+    parser.add_argument(
+        "--provider", choices=["ollama", "cloudflare"], default="ollama"
+    )
     parser.add_argument("--model", default="qwen2.5:3b")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--seed", type=int, default=42)
@@ -606,12 +610,19 @@ def main():
     }):
         raise ValueError(f"Unexpected benchmark category counts: {category_counts}")
 
-    provider = OllamaProvider(
-        model=args.model,
-        timeout=args.timeout,
-        temperature=args.temperature,
-        seed=args.seed,
-    )
+    if args.provider == "cloudflare":
+        # Model comes from CLOUDFLARE_MODEL, as in production.
+        provider = CloudflareProvider(timeout=args.timeout)
+        args.model = provider.model
+        args.temperature = 0.0
+        args.seed = None
+    else:
+        provider = OllamaProvider(
+            model=args.model,
+            timeout=args.timeout,
+            temperature=args.temperature,
+            seed=args.seed,
+        )
     assessor = ASSESSORS[args.architecture]
 
     print(f"Architecture: {args.architecture}")
@@ -694,6 +705,7 @@ def main():
         "metadata": {
             "experiment": "Morrow Market exploratory benchmark evaluation",
             "architecture": args.architecture,
+            "provider": args.provider,
             "model": args.model,
             "temperature": args.temperature,
             "seed": args.seed,

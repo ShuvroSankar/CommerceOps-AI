@@ -39,6 +39,7 @@ class CloudflareProvider:
         system_prompt: str,
         user_prompt: str,
         response_format: str | None = None,
+        json_schema: dict | None = None,
     ) -> str:
         if response_format not in {None, "json"}:
             raise ValueError("Unsupported response format.")
@@ -59,7 +60,11 @@ class CloudflareProvider:
         payload["temperature"] = 0
 
         if response_format == "json":
-            payload["response_format"] = {"type": "json_object"}
+            payload["response_format"] = (
+                {"type": "json_schema", "json_schema": json_schema}
+                if json_schema is not None
+                else {"type": "json_object"}
+            )
 
         request = Request(
             url,

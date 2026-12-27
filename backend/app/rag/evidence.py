@@ -3,6 +3,7 @@ import logging
 import re
 
 from app.llm.factory import get_llm_provider
+from app.rag.schemas import REQUIREMENTS_SCHEMA
 
 logger = logging.getLogger(__name__)
 
@@ -239,6 +240,7 @@ def extract_requirements(question, provider, system_prompt=None):
             "Identify every material requirement. Return JSON only."
         ),
         response_format="json",
+        json_schema=REQUIREMENTS_SCHEMA,
     )
 
     extraction = _parse_json_response(

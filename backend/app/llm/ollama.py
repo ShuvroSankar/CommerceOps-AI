@@ -39,6 +39,7 @@ class OllamaProvider:
         system_prompt: str,
         user_prompt: str,
         response_format: str | None = None,
+        json_schema: dict | None = None,  # unused: keeps benchmarks unchanged
     ) -> str:
 
         if response_format not in {None, "json"}:
